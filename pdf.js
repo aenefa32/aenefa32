@@ -83,7 +83,10 @@ page.drawLine({start:{x:M,y:y},end:{x:R,y:y},thickness:.8,color:ln});y-=20;
  const bk=banks(s),showBank=bk.length&&iv.state!=='Cancelled'&&!(issued&&v.balance<=0);
  if(showBank){need(70+bk.length*13);tx('PEMBAYARAN DAPAT DITRANSFER KE:',M,y,8,B,mute);y-=14;bk.forEach(b=>{need(14);tx(b.bank+'  '+b.number+'  a.n. '+b.holder,M,y,9.5,B,ink);y-=14;});y-=2;
   tx('Mohon konfirmasi via WA setelah melakukan transaksi pembayaran,',M,y,9,F,ink);y-=12;tx('terimakasih.',M,y,9,F,ink);y-=16;}
- {const sig=String(s.signature_name||String(s.business_name||'').split(/\s+/)[0]||'').trim();need(56);tx('Hormat kami,',M,y,9.5,F,ink);y-=32;if(sig)tx(sig,M,y,10,B,ink);y-=20;}
+ {const sig=String(s.signature_name||String(s.business_name||'').split(/\s+/)[0]||'').trim(),sm=/^data:image\/(png|jpeg);base64,([A-Za-z0-9+\/]+={0,2})$/.exec(s.signature_image||'');let sim=null,sw=0,sh=0;
+  if(sm){try{const bin=Uint8Array.from(atob(sm[2]),c=>c.charCodeAt(0));sim=sm[1]==='png'?await doc.embedPng(bin):await doc.embedJpg(bin);const k=Math.min(130/sim.width,46/sim.height);sw=sim.width*k;sh=sim.height*k;}catch(e){sim=null;}}
+  need(sim?sh+34:56);tx('Hormat kami,',M,y,9.5,F,ink);
+  if(sim){y-=sh+4;page.drawImage(sim,{x:M,y:y,width:sw,height:sh});y-=10;}else{y-=32;if(sig)tx(sig,M,y,10,B,ink);y-=20;}}
  // catatan & syarat
  const para=(label,txt)=>{if(!String(txt||'').trim())return;const ls=wrap(F,8.5,txt,CW);need(22);tx(label,M,y,8,B,mute);y-=13;ls.forEach(l=>{need(12);tx(l,M,y,8.5,F,ink);y-=11;});y-=8;};
  // Catatan & Syarat/Ketentuan tidak dicetak di PDF pelanggan (permintaan pemilik)
