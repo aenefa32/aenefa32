@@ -84,12 +84,14 @@ function prodForm(b,cur,done,prods){cur=cur||{};prods=prods||[];const err=h('div
  b.appendChild(ui.field('Nama produk *',f.name));b.appendChild(ui.field('Kategori',sel));b.appendChild(newBox);b.appendChild(h('div',{class:'grid2'},ui.field('Harga jual (Rp) *',sp),ui.field('Satuan',f.unit)));
  b.appendChild(ui.field('Harga modal (Rp, opsional)',cp,'Kosong = belum diketahui (item ini tidak ikut hitungan laba). 0 = memang tanpa modal.'));b.appendChild(ui.field('Deskripsi',f.description));
  const phf=A.photos?A.photos.field(cur):null;if(phf)b.appendChild(phf.el);
+ let sellCb=null;const rcf=A.stock?A.stock.recipeField(cur,{getSell:()=>ui.num(sp.value),setCost:n=>{cp.value=ui.fmt(n);},onSell:f=>{sellCb=f;}}):null;if(rcf){b.appendChild(rcf.el);sp.addEventListener('input',()=>{if(sellCb)sellCb();});}
  const go=h('button',{class:'btn pri',type:'button',id:'p-save'},'Simpan');
  go.addEventListener('click',()=>{if(sel.value==='__new'){ui.banner(b,'Simpan atau batalkan kategori baru dulu.');return;}
   const v={name:f.name.value.trim(),category:sel.value,unit:f.unit.value.trim()||'pcs',description:f.description.value.trim(),sell_price:ui.num(sp.value),cost_price:cp.value.trim()===''?'':ui.num(cp.value)};
   if(!v.name){ui.banner(b,'Nama produk wajib diisi.');return;}if(cur.product_id)v.product_id=cur.product_id;
   ui.run(go,async()=>{const r=await api('products.save',v);if(!cur.product_id&&r&&r.id){cur.product_id=r.id;cur.photo_file_id=cur.photo_file_id||'';}// bila foto gagal, coba simpan lagi tidak membuat produk ganda
-   if(phf&&phf.changed()){try{await phf.apply(cur.product_id);}catch(e){throw new Error('Produk tersimpan, tetapi foto belum: '+e.message);}}await done();},m=>ui.banner(b,m));});
+   if(phf&&phf.changed()){try{await phf.apply(cur.product_id);}catch(e){throw new Error('Produk tersimpan, tetapi foto belum: '+e.message);}}
+   if(rcf&&rcf.changed()){try{await rcf.apply(cur.product_id);}catch(e){throw new Error('Produk tersimpan, tetapi resep bahan belum: '+e.message);}}await done();},m=>ui.banner(b,m));});
  b.appendChild(h('div',{class:'btnrow'},go));}
 
 let PCAT='*';// filter kategori di daftar produk ('*' = semua, '' = tanpa kategori)

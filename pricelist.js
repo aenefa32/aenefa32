@@ -86,7 +86,7 @@ async function toImages(P,prods,opt){const lay=await layout(P,prods,opt,'image')
  return out;}
 // ---- antarmuka
 function open(allProds){
- const prods=(allProds||[]).filter(p=>p.is_active!==false&&String(p.is_active)!=='false');
+ const prods=(allProds||[]).filter(p=>p.is_active!==false&&String(p.is_active)!=='false').reverse();// katalog tampil terbaru di atas; pricelist tetap urut lama (kategori & produk sesuai urutan dibuat)
  if(!prods.length){A.toast('Belum ada produk aktif di katalog.');return;}
  ui.sheet('Buat Pricelist',(b,close)=>{
   const gs=groups(prods,null),title=ui.text({value:'Pricelist','aria-label':'Judul pricelist',maxlength:'40',id:'pl-title'}),chk={},box=h('div',{class:'pl-cats',id:'pl-cats'});

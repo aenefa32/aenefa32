@@ -193,7 +193,7 @@ function draw(el,v,my){const iv=v.invoice,t=v.totals,owner=S.boot.user.role==='o
  // pembayaran
  el.appendChild(h('h2',{class:'sec'},'Pembayaran'));
  if(!v.payments.length)el.appendChild(h('p',{class:'sub'},'Belum ada pembayaran.'));
- v.payments.slice().sort((a,b)=>String(a.payment_date).localeCompare(String(b.payment_date))).forEach(p=>{const ok=p.status==='valid';
+ v.payments.slice().sort((a,b)=>String(b.payment_date).localeCompare(String(a.payment_date))||String(b.created_at||'').localeCompare(String(a.created_at||''))).forEach(p=>{const ok=p.status==='valid';
   el.appendChild(h('div',{class:'item pay'+(ok?'':' void')},h('div',{class:'row'},h('div',null,h('b',null,rp(p.amount)),h('span',{class:'sub'},' · '+p.payment_type)),ok?null:h('span',{class:'pill p-cancel'},'Dibatalkan')),
    h('div',{class:'sub'},fdate(p.payment_date)+' · '+p.method+(p.reference_no?' · '+p.reference_no:'')),p.notes?h('div',{class:'sub'},p.notes):null,!ok&&p.void_reason?h('div',{class:'sub'},'Alasan: '+p.void_reason):null,
    ok&&iv.state!=='Cancelled'?h('button',{class:'linkbtn',type:'button','data-void':p.payment_id,onclick:async e=>{const btn=e.currentTarget,r=await ui.confirm({title:'Batalkan pembayaran?',message:rp(p.amount)+' ('+p.method+') akan ditandai dibatalkan. Catatan tetap tersimpan.',reason:{label:'Alasan pembatalan (wajib)',required:true},danger:true,okText:'Batalkan Pembayaran',cancelText:'Kembali'});if(!r)return;act(btn,()=>api('payments.void',{payment_id:p.payment_id,reason:r.reason}));}},'Batalkan pembayaran'):null));});

@@ -178,3 +178,13 @@ html,body{max-width:100%;overflow-x:clip}
 #ex-list,#cf-list{max-height:60vh;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 /* invoice Lunas + Dikirim (Selesai): hijau sangat muda */
 .item.ok,.swp>.item.ok{background:#F2F9F4;border-color:#D9EAE0}a.item.lnk.ok:hover{border-color:#BBD8C6}
+/* stok bahan */
+button.item.stk{display:block;width:100%;text-align:left;cursor:pointer;font:inherit}
+.item.stk.low{background:#FFF6F7;border-color:#F0D3D9}
+.rc-row{margin:0 0 8px;align-items:center}.rc-row .row{gap:6px}
+.rc-row{margin:0 0 10px}.rc-row>select,.rc-row>input{width:100%;margin-bottom:6px}.rc-in{gap:6px;align-items:center}.rc-in>input{flex:1;min-width:0}.rc-cost{white-space:nowrap}
+.hpp{margin-top:12px;padding:10px 12px;background:var(--blush);border-radius:14px}.hpp .row{padding:3px 0}.hpp .btn{width:100%;margin-top:8px}
+/* resep & stok: kolom seragam dengan form lain */
+.rc-row select,.rc-row input,#sk-box select,#sk-box input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);font:inherit;color:var(--ink);box-sizing:border-box}
+.rc-in>input{width:auto;flex:1;min-width:0}.rc-in .btn{min-height:44px;padding:0 14px}
+@media (hover:none) and (pointer:coarse){.rc-row select,.rc-row input,#sk-box select,#sk-box input{font-size:16px!important}}

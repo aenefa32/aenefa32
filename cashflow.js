@@ -20,19 +20,20 @@ function addForm(r,done,opt){opt=opt||{};ui.sheet(opt.title||'Catat',(b,close)=>
  const am=ui.money(amt,n=>{amt=n;},{'aria-label':'Nominal',id:'cf-amt'}),dt=h('input',{type:'date',id:'cf-date',value:E?E.date:ui.today(),'aria-label':'Tanggal'}),
   acc=ui.select(ACCTS.map(a=>[a,a]),E?E.account:'BCA',{id:'cf-acc','aria-label':'Rekening'}),to=ui.select(ACCTS.map(a=>[a,a]),E&&E.to_account?E.to_account:'Tunai',{id:'cf-to','aria-label':'Rekening tujuan'}),
   cat=h('select',{id:'cf-cat','aria-label':'Kategori'}),ds=ui.text({id:'cf-desc',value:E?E.desc||'':'',maxlength:'200',placeholder:'mis. Mika 100 pcs (boleh kosong)','aria-label':'Keterangan'}),pt=ui.text({id:'cf-party',value:E?E.party||'':'',maxlength:'100',placeholder:'mis. Toko Kain Jaya (boleh kosong)','aria-label':'Pihak terkait'});
- const chips=h('div',{class:'chips',role:'group','aria-label':'Jenis',id:'cf-kinds'}),dyn=h('div');
+ const chips=h('div',{class:'chips',role:'group','aria-label':'Jenis',id:'cf-kinds'}),dyn=h('div'),skf=!E&&A.stock?A.stock.cashField(()=>amt):null;
  function drawCats(){cat.textContent='';(r.categories||[]).filter(c=>c.direction===kind).sort((x,y)=>(x.prive?1:0)-(y.prive?1:0)).forEach(c=>cat.appendChild(h('option',{value:c.category_id},c.name)));
   if(E&&E.cat_id&&!(r.categories||[]).some(c=>c.category_id===E.cat_id)&&kind===E.kind)cat.appendChild(h('option',{value:E.cat_id},E.category||'Kategori lama'));if(E&&E.cat_id&&kind===E.kind)cat.value=E.cat_id;}
  function draw(){chips.textContent='';kinds.forEach(k=>chips.appendChild(h('button',{class:'chip','data-k':k[0],type:'button','aria-pressed':String(kind===k[0]),onclick:()=>{kind=k[0];draw();}},k[1])));
   dyn.textContent='';drawCats();
   if(kind==='transfer'){dyn.appendChild(h('div',{class:'grid2'},ui.field('Dari rekening',acc),ui.field('Ke rekening',to)));dyn.appendChild(ui.field('Catatan (boleh kosong)',ds));}
-  else{dyn.appendChild(ui.field(kind==='in'?'Masuk ke rekening':'Dibayar dari rekening',acc));dyn.appendChild(ui.field('Kategori',cat));dyn.appendChild(ui.field('Keterangan',ds));dyn.appendChild(ui.field('Pihak terkait',pt));}}
+  else{dyn.appendChild(ui.field(kind==='in'?'Masuk ke rekening':'Dibayar dari rekening',acc));dyn.appendChild(ui.field('Kategori',cat));dyn.appendChild(ui.field('Keterangan',ds));dyn.appendChild(ui.field('Pihak terkait',pt));if(kind==='out'&&skf)dyn.appendChild(skf.el);}}
  if(!opt.onlyOut&&!E)b.appendChild(chips);b.appendChild(ui.field('Nominal (Rp)',am));b.appendChild(ui.field('Tanggal',dt));b.appendChild(dyn);draw();
  const go=h('button',{class:'btn pri',type:'button',id:'cf-save'},'Simpan');
  go.addEventListener('click',()=>{if(!(amt>0)){ui.banner(err,'Nominal harus lebih dari 0.');return;}
   if(kind!=='transfer'&&!cat.value){ui.banner(err,'Pilih kategori. Tambahkan di Pengaturan Cashflow bila belum ada.');return;}
   if(kind==='transfer'&&acc.value===to.value){ui.banner(err,'Rekening asal dan tujuan tidak boleh sama.');return;}
-  ui.run(go,async()=>{await api(E?'cash.update':'cash.add',{txn_id:E?E.id:undefined,kind:kind,amount:amt,date:dt.value,account:acc.value,to_account:to.value,category_id:kind==='transfer'?'':cat.value,description:ds.value.trim(),party:kind==='transfer'?'':pt.value.trim()});close();A.toast(E?'Perubahan disimpan':'Tercatat');done();},m=>ui.banner(err,m));});
+  if(skf&&kind==='out'&&skf.partial()){ui.banner(err,'Isi bahan dan jumlahnya, atau kosongkan keduanya.');return;}
+  ui.run(go,async()=>{await api(E?'cash.update':'cash.add',{stock:skf&&kind==='out'?skf.get()||undefined:undefined,txn_id:E?E.id:undefined,kind:kind,amount:amt,date:dt.value,account:acc.value,to_account:to.value,category_id:kind==='transfer'?'':cat.value,description:ds.value.trim(),party:kind==='transfer'?'':pt.value.trim()});close();A.toast(E?'Perubahan disimpan':'Tercatat');done();},m=>ui.banner(err,m));});
  b.appendChild(go);});}
 // baris transaksi. Catatan manual (bukan pembayaran invoice) bisa digeser ke kiri: muncul Ubah dan Hapus. Tombol "‹ Aksi" untuk laptop/akses keyboard.
 const XW=150;let xOpen=null,xBound=false;
