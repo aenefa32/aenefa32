@@ -14,10 +14,11 @@ function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\
  const rpn=x=>parseInt(String(x).replace(/[^\d]/g,''),10)||0;
  for(let i=0;i<L.length;i++){const l=L[i];if(!l)continue;let v;
   if((v=val(l,'Nama(?:\\s+(?:penerima|pemesan|lengkap))?'))!==null){out.name=clean(v);mode='';continue;}
-  if((v=val(l,'(?:No\\.?\\s*)?(?:WhatsApp|WA|HP|Telepon)'))!==null){out.wa=clean(v).replace(/[^0-9+\-\s()]/g,'').trim();mode='';continue;}
-  if((v=val(l,'Alamat(?:\\s+pengiriman)?'))!==null){let d=clean(v);while(i+1<L.length&&L[i+1]&&!isLab(L[i+1])){d+=(d?', ':'')+L[i+1];i++;}out.address=d;mode='';continue;}
+  if((v=val(l,'(?:No\\.?\\s*)?(?:WhatsApp|WA|HP|Telepon)'))!==null){out.wa=clean(v).replace(/[^0-9+\-\s()]/g,'').trim();if(mode!=='addr')mode='';continue;}
+  if((v=val(l,'Alamat(?:\\s+pengiriman)?'))!==null||/^Alamat(?:\s+pengiriman)?\s*$/i.test(l)){v=v||'';v=clean(v);if(v)out.address+=(out.address?', ':'')+v;mode='addr';continue;}
   if((v=val(l,'Jumlah pesanan'))!==null){const m=v.match(/(\d+)/);if(m)out.sets=Math.max(1,parseInt(m[1],10));mode='';continue;}
   if((v=val(l,'Desain'))!==null||(v=val(l,'Catatan desain'))!==null||(v=val(l,'Catatan'))!==null){let d=clean(v);while(i+1<L.length&&L[i+1]&&!isLab(L[i+1])){d+=(d?'\n':'')+L[i+1];i++;}out.design=d;mode='';continue;}
+  if(mode==='addr'&&!isLab(l)){out.address+=(out.address?', ':'')+l;continue;}
   if(/^Pesanan\s*:/i.test(l)){mode='items';const r=l.replace(/^Pesanan\s*:\s*/i,'');if(!r)continue;}
   if(/^(Total|Harga per hampers)\s*:/i.test(l)){mode='';continue;}
   if(mode==='items'&&!/^Hampers set/i.test(l)&&!/^Pesanan\s*:/i.test(l)||(mode==='items'&&/^Pesanan\s*:/i.test(l))){let t=l.replace(/^Pesanan\s*:\s*/i,'').replace(/^(?:[•\-\*]|\d+[.)])\s*/,'');if(/^Isi\b.*:$/i.test(t)||!t)continue;
@@ -75,7 +76,7 @@ async function vEdit(el,my){
  wrap.appendChild(h('h2',{class:'sec'},edit?'Ubah '+iv.invoice_number:(dup?'Duplikat invoice':'Invoice baru')));
  if(edit&&st.paid>0)wrap.appendChild(h('div',{class:'note'},'Sudah ada pembayaran '+rp(st.paid)+'. Total baru tidak boleh lebih kecil dari itu.'));
  // --- pelanggan
- if(!edit&&!dup){const ta=h('textarea',{class:'search',rows:'4',placeholder:'Tempel pesan WA dari pelanggan di sini','aria-label':'Pesan WA pelanggan',id:'f-wa-paste',style:'width:100%'}),msg=h('p',{class:'sub',id:'f-wa-msg'},'');const vr=h('p',{class:'sub',style:'opacity:.6;font-size:11px',id:'f-wa-ver'},'Versi aplikasi: v37');
+ if(!edit&&!dup){const ta=h('textarea',{class:'search',rows:'4',placeholder:'Tempel pesan WA dari pelanggan di sini','aria-label':'Pesan WA pelanggan',id:'f-wa-paste',style:'width:100%'}),msg=h('p',{class:'sub',id:'f-wa-msg'},'');const vr=h('p',{class:'sub',style:'opacity:.6;font-size:11px',id:'f-wa-ver'},'Versi aplikasi: v38');
   const go=h('button',{class:'btn',type:'button',id:'f-wa-go',onclick:async()=>{const r=parseWa(ta.value,prods);if(!r.name&&!r.address&&!r.wa&&!r.items.length){msg.textContent='Format tidak dikenali. Tempel pesan lengkap dari katalog.';return;}
    const added=[],fails=[];if(r.items.some(i=>i.needsPick)){let kat=null;try{kat=A.katsync&&A.katsync.load?await A.katsync.load():null;}catch(e){}
     const nk=x=>String(x||'').toLowerCase().replace(/[×x]/g,'x').replace(/[^a-z0-9]+/g,' ').trim();
