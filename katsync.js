@@ -30,5 +30,25 @@ function open(){ui.sheet('Cek produk vs katalog online',(body,close)=>{
   sec('Belum ada di AeneFlow (hanya di katalog)',R.onlyKat,k=>h('div',{class:'row'},h('span',{style:'flex:1'},k.name),h('span',{class:'sub'},k.category||'')),'ks-onlykat');
 
  })();});}
-A.katsync={open:open,load:async()=>{BASE=getUrl();if(!BASE||!okUrl(BASE))return null;try{return await loadKat();}catch(e){return null;}}};
+const BK='ae_kat_known',TK='ae_kat_auto';let busy=false;
+const getKnown=()=>{try{const j=JSON.parse(localStorage.getItem(BK)||'null');return Array.isArray(j)?j:null;}catch(e){return null;}};
+const setKnown=l=>{try{localStorage.setItem(BK,JSON.stringify(l));}catch(e){}};
+const mkBody=k=>({name:k.name,category:k.category||'',sell_price:Number(k.price)||0,unit:'pcs'});
+// Produk katalog yang belum ada di AeneFlow -> otomatis dibuat. Pertama kali: minta konfirmasi dulu (nama bisa beda dengan yang sudah ada).
+async function autoAdd(app){if(busy)return 0;BASE=getUrl();if(!okUrl(BASE))return 0;
+ let last=0;try{last=Number(localStorage.getItem(TK)||0);}catch(e){}if(Date.now()-last<300000)return 0;
+ busy=true;try{const kat=await loadKat(),known=getKnown(),R=compare(app,kat);
+  if(known===null){if(!R.onlyKat.length){setKnown(kat.map(x=>x.name));return 0;}
+   ui.sheet('Produk katalog belum ada di AeneFlow',(b,close)=>{b.appendChild(h('p',{class:'sub',id:'ka-info'},'Ada '+R.onlyKat.length+' produk di katalog online yang belum ada di AeneFlow. Mulai sekarang produk baru di katalog akan otomatis ditambahkan. Tambahkan yang ini juga?'));
+    R.onlyKat.forEach(x=>b.appendChild(h('div',{class:'row'},h('span',{style:'flex:1'},x.name),h('span',{class:'sub'},rpf(x.price)))));
+    const yes=h('button',{class:'btn pri',type:'button',id:'ka-yes'},'Tambahkan semua'),no=h('button',{class:'btn',type:'button',id:'ka-no',onclick:()=>{setKnown(kat.map(x=>x.name));close();}},'Lewati (sudah ada dengan nama lain)');
+    yes.addEventListener('click',()=>ui.run(yes,async()=>{let n=0;for(const x of R.onlyKat){await api('products.save',mkBody(x));n++;}setKnown(kat.map(x=>x.name));close();A.toast(n+' produk ditambahkan dari katalog');if(A.katsync.afterAdd)A.katsync.afterAdd();},m=>ui.banner(b,m)));
+    b.appendChild(h('div',{class:'btnrow'},yes,no));});
+   return 0;}
+  const fresh=R.onlyKat.filter(x=>known.indexOf(x.name)<0);let n=0;
+  for(const x of fresh){await api('products.save',mkBody(x));n++;}
+  if(n||kat.length)setKnown(kat.map(x=>x.name));try{localStorage.setItem(TK,String(Date.now()));}catch(e){}return n;
+ }catch(e){return 0;}finally{busy=false;}}
+const rpf=v=>'Rp '+(Number(v)||0).toLocaleString('id-ID');
+A.katsync={autoAdd:autoAdd,open:open,load:async()=>{BASE=getUrl();if(!BASE||!okUrl(BASE))return null;try{return await loadKat();}catch(e){return null;}}};
 });
