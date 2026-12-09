@@ -30,5 +30,5 @@ function open(){ui.sheet('Cek produk vs katalog online',(body,close)=>{
   sec('Belum ada di AeneFlow (hanya di katalog)',R.onlyKat,k=>h('div',{class:'row'},h('span',{style:'flex:1'},k.name),h('span',{class:'sub'},k.category||'')),'ks-onlykat');
 
  })();});}
-A.katsync={open:open};
+A.katsync={open:open,load:async()=>{BASE=getUrl();if(!BASE||!okUrl(BASE))return null;try{return await loadKat();}catch(e){return null;}}};
 });

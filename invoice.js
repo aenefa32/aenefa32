@@ -77,6 +77,14 @@ async function vEdit(el,my){
  // --- pelanggan
  if(!edit&&!dup){const ta=h('textarea',{class:'search',rows:'4',placeholder:'Tempel pesan WA dari pelanggan di sini','aria-label':'Pesan WA pelanggan',id:'f-wa-paste',style:'width:100%'}),msg=h('p',{class:'sub',id:'f-wa-msg'},'');
   const go=h('button',{class:'btn',type:'button',id:'f-wa-go',onclick:async()=>{const r=parseWa(ta.value,prods);if(!r.name&&!r.address&&!r.wa&&!r.items.length){msg.textContent='Format tidak dikenali. Tempel pesan lengkap dari katalog.';return;}
+   const added=[];if(r.items.some(i=>i.needsPick)){let kat=null;try{kat=A.katsync&&A.katsync.load?await A.katsync.load():null;}catch(e){}
+    const nk=x=>String(x||'').toLowerCase().replace(/[×x]/g,'x').replace(/[^a-z0-9]+/g,' ').trim();
+    for(const it of r.items){if(!it.needsPick)continue;const kp=kat?kat.find(x=>nk(x.name)===nk(it.name)):null;if(kat&&!kp)continue;
+     const price=kp?Number(kp.price)||0:it.unit_price;if(!(price>=0)||!it.name)continue;
+     try{const res=await api('products.save',{name:kp?kp.name:it.name,category:kp&&kp.category?kp.category:'',sell_price:price,unit:'pcs'});
+      if(res&&res.id){const np={product_id:res.id,name:kp?kp.name:it.name,category:kp&&kp.category?kp.category:'',sell_price:price,cost_price:'',unit:'pcs',description:'',is_active:true};prods.push(np);
+       it.product_id=res.id;it.needsPick=false;it.name=np.name;it.unit_price=price;added.push(np.name);const ui2=r.unknown.indexOf(it.name);if(ui2>=0)r.unknown.splice(ui2,1);}}catch(e){}}
+    r.unknown=r.items.filter(i=>i.needsPick).map(i=>i.name);}
    const nz=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),ex=r.name?activeC.find(c=>String(c.name||'').trim().toLowerCase()===r.name.toLowerCase()):null,extra=[];let note='';
    if(ex){const up={};if(!String(ex.address||'').trim()&&r.address)up.address=r.address;else if(r.address&&nz(ex.address).indexOf(nz(r.address))<0&&nz(r.address).indexOf(nz(ex.address))<0)extra.push('Alamat kirim (dari pesan WA): '+r.address);
     if(!String(ex.whatsapp||'').trim()&&r.wa)up.whatsapp=r.wa;else if(r.wa&&nz(ex.whatsapp)&&nz(ex.whatsapp)!==nz(r.wa))extra.push('No. WA (dari pesan WA): '+r.wa);
@@ -86,7 +94,7 @@ async function vEdit(el,my){
    if(r.items.length){st.items=r.items;drawItems();}
    const dn=[r.design].concat(extra).filter(Boolean).join('\n');if(dn){st.notes=dn;if(typeof nt!=='undefined'&&nt)nt.value=dn;}
    drawCust();totals();
-   msg.textContent='Terisi: '+(r.name||'tanpa nama')+(r.wa?' · WA':' · WA kosong')+(r.address?' · alamat':' · alamat kosong')+' · '+r.items.length+' item'+(ex?' · pelanggan lama dipakai':'')+note+'.'+(r.near.length?' Dicocokkan otomatis, cek: '+r.near.join('; ')+'.':'')+(r.unknown.length?' BELUM cocok dengan katalog, pilih manual lewat "Dari katalog": '+(r.sugg.length?r.unknown.map(u=>{const z=r.sugg.find(q=>q.indexOf(u+' (')===0);return z||u;}).join(', '):r.unknown.join(', '))+'.':'')+(extra.length?' Data pesan yang beda dari data pelanggan ditaruh di catatan.':'')+' Periksa lalu simpan sebagai Draft.';}},'Isi otomatis');
+   msg.textContent='Terisi: '+(r.name||'tanpa nama')+(r.wa?' · WA':' · WA kosong')+(r.address?' · alamat':' · alamat kosong')+' · '+r.items.length+' item'+(ex?' · pelanggan lama dipakai':'')+note+'.'+(added.length?' Otomatis ditambahkan ke produk AeneFlow: '+added.join(', ')+'.':'')+(r.near.length?' Dicocokkan otomatis, cek: '+r.near.join('; ')+'.':'')+(r.unknown.length?' BELUM cocok dengan katalog, pilih manual lewat "Dari katalog": '+(r.sugg.length?r.unknown.map(u=>{const z=r.sugg.find(q=>q.indexOf(u+' (')===0);return z||u;}).join(', '):r.unknown.join(', '))+'.':'')+(extra.length?' Data pesan yang beda dari data pelanggan ditaruh di catatan.':'')+' Periksa lalu simpan sebagai Draft.';}},'Isi otomatis');
   wrap.appendChild(h('div',{class:'card'},h('div',{class:'sub'},'Tempel pesanan dari WA'),ta,h('div',{class:'btnrow'},go),msg));}
  const cbox=h('div',{class:'card'});wrap.appendChild(cbox);
  function drawCust(){cbox.textContent='';cbox.appendChild(h('div',{class:'sub'},'Pelanggan'));
