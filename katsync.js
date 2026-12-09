@@ -1,5 +1,5 @@
-/* AeneFlow - katsync.js: bandingkan produk AeneFlow dengan katalog online (nama saja) dan pasang foto dari katalog ke produk yang belum punya foto.
-   Hanya membaca katalog.json PUBLIK (nama, kategori, harga jual, foto). Harga modal tidak pernah dikirim ke mana pun. */
+/* AeneFlow - katsync.js: membandingkan NAMA produk AeneFlow dengan katalog online (hanya baca). Tidak mengubah data apa pun.
+   Membaca katalog.json PUBLIK (nama, kategori, harga jual). Harga modal tidak pernah dikirim ke mana pun. */
 (window.AeneModules=window.AeneModules||[]).push(function(A){'use strict';
 const h=A.h,ui=A.ui,api=A.api;
 const KEY='ae_katalog_url';let BASE='';
@@ -16,8 +16,7 @@ function compare(app,kat){const usedK=new Set(),exact=[],near=[],onlyApp=[];
  return{exact:exact,near:near,onlyApp:rest,onlyKat:kat.filter((x,i)=>!usedK.has(i))};}
 window.AeneKatCompare=compare;
 async function loadKat(){const r=await fetch(BASE+'katalog.json',{cache:'no-store'});if(!r.ok)throw new Error('Katalog online tidak bisa dibuka ('+r.status+').');const j=await r.json();if(!j||!Array.isArray(j.products))throw new Error('Format katalog tidak dikenal.');return j.products.filter(x=>x&&x.name);}
-async function fetchPhoto(k){const r=await fetch(BASE+k.photo,{cache:'force-cache'});if(!r.ok)throw new Error('Foto tidak ditemukan');const b=await r.blob();return A.photos.compress(new File([b],'foto.jpg',{type:'image/jpeg'}));}
-function open(){ui.sheet('Sinkron dengan katalog online',(body,close)=>{
+function open(){ui.sheet('Cek produk vs katalog online',(body,close)=>{
  BASE=getUrl();if(!okUrl(BASE)){const inp=h('input',{type:'url',class:'search',placeholder:'https://namamu.github.io/Katalog/','aria-label':'Alamat katalog online',id:'ks-url',style:'width:100%'}),er=h('p',{class:'sub',id:'ks-err'});
   body.appendChild(h('p',{class:'sub'},'Tempel alamat katalog online (yang berakhiran .github.io). Disimpan hanya di perangkat ini.'));body.appendChild(inp);body.appendChild(er);
   body.appendChild(h('div',{class:'btnrow'},h('button',{class:'btn pri',type:'button',id:'ks-save',onclick:()=>{const u=fixUrl(inp.value);if(!okUrl(u)){er.textContent='Alamat harus https dan berakhiran .github.io';return;}try{localStorage.setItem(KEY,u);}catch(e){}close();setTimeout(open,0);}},'Simpan')));return;}
@@ -25,18 +24,11 @@ function open(){ui.sheet('Sinkron dengan katalog online',(body,close)=>{
  (async()=>{let kat,app;try{[kat,app]=await Promise.all([loadKat(),api('products.list',{all:true})]);}catch(e){msg.textContent=String(e.message||e);return;}
   const R=compare(app.filter(p=>p.is_active!==false&&String(p.is_active)!=='false'),kat);msg.textContent='Produk AeneFlow aktif: '+app.length+' · di katalog: '+kat.length+'.';
   const sec=(t,list,fn,id)=>{out.appendChild(h('h3',{class:'sec',id:id},t+' ('+list.length+')'));if(!list.length)out.appendChild(h('p',{class:'sub'},'Tidak ada.'));list.forEach(x=>out.appendChild(fn(x)));};
-  const rows=[];
-  const mk=(x,checked)=>{const cb=h('input',{type:'checkbox','aria-label':'Pasang foto '+x.p.name});cb.checked=checked&&!x.p.photo_file_id;cb.disabled=!!x.p.photo_file_id&&false;rows.push({x:x,cb:cb});
-   return h('label',{class:'row',style:'gap:8px;align-items:center'},cb,h('span',{style:'flex:1'},h('b',null,x.p.name),h('div',{class:'sub'},'katalog: '+x.k.name+(x.p.photo_file_id?' · sudah punya foto (akan diganti jika dicentang)':' · belum ada foto'))));};
-  sec('Nama sama dengan katalog',R.exact,x=>mk(x,true),'ks-exact');
-  sec('Mirip, cek dulu',R.near,x=>mk(x,false),'ks-near');
+  sec('Nama sama dengan katalog',R.exact,x=>h('div',{class:'row'},h('span',{style:'flex:1'},h('b',null,x.p.name),h('div',{class:'sub'},'katalog: '+x.k.name))),'ks-exact');
+  sec('Mirip, cek dulu (mungkin beda penulisan nama)',R.near,x=>h('div',{class:'row'},h('span',{style:'flex:1'},h('b',null,x.p.name),h('div',{class:'sub'},'katalog: '+x.k.name))),'ks-near');
   sec('Belum ada di katalog online (hanya di AeneFlow)',R.onlyApp,p=>h('div',{class:'row'},h('span',{style:'flex:1'},p.name)),'ks-onlyapp');
   sec('Belum ada di AeneFlow (hanya di katalog)',R.onlyKat,k=>h('div',{class:'row'},h('span',{style:'flex:1'},k.name),h('span',{class:'sub'},k.category||'')),'ks-onlykat');
-  const go=h('button',{class:'btn pri',type:'button',id:'ks-go'},'Pasang foto terpilih'),prog=h('p',{class:'sub',id:'ks-prog'});
-  go.onclick=async()=>{const sel=rows.filter(r=>r.cb.checked);if(!sel.length){prog.textContent='Belum ada yang dicentang.';return;}go.disabled=true;let ok=0,bad=[];
-   for(let i=0;i<sel.length;i++){const r=sel[i];prog.textContent='Memasang foto '+(i+1)+' dari '+sel.length+'…';try{const data=await fetchPhoto(r.x.k);const res=await api('products.photo_set',{product_id:r.x.p.product_id,data:data});if(A.photos&&res&&res.photo_id){}ok++;r.cb.checked=false;}catch(e){bad.push(r.x.p.name+': '+String(e.message||e));}}
-   prog.textContent=ok+' foto terpasang'+(bad.length?'. Gagal: '+bad.join('; '):'.')+' Tutup lalu buka ulang daftar produk untuk melihat hasilnya.';go.disabled=false;if(ok)A.toast(ok+' foto terpasang');};
-  out.appendChild(h('div',{class:'btnrow'},go));out.appendChild(prog);
+
  })();});}
 A.katsync={open:open};
 });

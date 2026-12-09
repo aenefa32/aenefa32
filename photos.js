@@ -28,5 +28,6 @@
   del.addEventListener('click',()=>{pending=null;removed=true;show(null);del.hidden=true;pick.textContent='Tambah foto';});
   const el=h('div',{class:'field'},h('label',null,'Foto produk (opsional)'),prev,h('div',{class:'btnrow'},pick,del),msg,inp);
   return{el:el,changed:()=>!!pending||removed,apply:async pid=>{if(pending){const r=await api('products.photo_set',{product_id:pid,data:pending});MEM[r.photo_id]=pending;idbPut(r.photo_id,pending);}else if(removed&&id){await api('products.photo_clear',{product_id:pid});}}};}
- A.photos={get:get,thumb:thumb,compress:compress,field:field};
+ // Foto produk dinonaktifkan di tampilan (keputusan pemilik: tidak perlu). Semua pemakai memeriksa 'A.photos' dulu, jadi tanpa ini foto tidak tampil, tidak diunggah, dan tidak masuk pricelist/katalog. Data lama di Drive/Sheet tidak dihapus. Untuk mengaktifkan lagi, kembalikan baris: A.photos={get:get,thumb:thumb,compress:compress,field:field};
+void [get,thumb,compress,field];
 });
