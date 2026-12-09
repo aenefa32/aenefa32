@@ -6,23 +6,28 @@ const PILL={Paid:['p-paid','Lunas'],'Partially Paid':['p-part','Dibayar Sebagian
 const pill=s=>{const p=PILL[s]||['p-draft',s];return h('span',{class:'pill '+p[0]},p[1]);};
 
 // Tempel pesan WA dari katalog (format seragam): Nama / Alamat pengiriman / Pesanan (• nama × qty = Rp) / Jumlah pesanan / Desain.
-function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\n').map(x=>x.trim()),out={name:'',address:'',design:'',items:[],sets:1,unknown:[]};
+function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\n').map(x=>x.trim()),out={name:'',wa:'',address:'',design:'',items:[],sets:1,unknown:[],near:[]};
  const val=(l,k)=>{const m=l.match(new RegExp('^'+k+'\\s*:\\s*(.*)$','i'));return m?m[1].trim():null;};
  const clean=v=>/^\(.*\)$/.test(v)?'':v;let mode='';
  for(let i=0;i<L.length;i++){const l=L[i];if(!l)continue;let v;
   if((v=val(l,'Nama'))!==null){out.name=clean(v);mode='';continue;}
+  if((v=val(l,'(?:No\\.?\\s*)?(?:WhatsApp|WA|HP|Telepon)'))!==null){out.wa=clean(v).replace(/[^0-9+\-\s()]/g,'').trim();mode='';continue;}
   if((v=val(l,'Alamat pengiriman'))!==null||(v=val(l,'Alamat'))!==null){out.address=clean(v);mode='';continue;}
   if((v=val(l,'Jumlah pesanan'))!==null){const m=v.match(/(\d+)/);if(m)out.sets=Math.max(1,parseInt(m[1],10));mode='';continue;}
-  if((v=val(l,'Desain'))!==null||(v=val(l,'Catatan desain'))!==null){let d=clean(v);while(i+1<L.length&&L[i+1]&&!/^(Nama|Alamat|Pesanan|Total|Harga per hampers|Jumlah pesanan)\s*:/i.test(L[i+1])){d+=(d?'\n':'')+L[i+1];i++;}out.design=d;mode='';continue;}
+  if((v=val(l,'Desain'))!==null||(v=val(l,'Catatan desain'))!==null){let d=clean(v);while(i+1<L.length&&L[i+1]&&!/^(Nama|No\.?\s*WhatsApp|WhatsApp|WA|HP|Alamat|Pesanan|Total|Harga per hampers|Jumlah pesanan)\s*:/i.test(L[i+1])){d+=(d?'\n':'')+L[i+1];i++;}out.design=d;mode='';continue;}
   if(/^Pesanan\s*:/i.test(l)){mode='items';continue;}
   if(/^(Total|Harga per hampers)\s*:/i.test(l)){mode='';continue;}
   if(mode==='items'&&/^[•\-\*]/.test(l)){let t=l.replace(/^[•\-\*]\s*/,'');const m=t.match(/^(.*?)\s*[×x]\s*(\d+)\s*=\s*Rp\s*([\d.,]+)\s*$/i),m2=t.match(/^(.*?)\s*=\s*Rp\s*([\d.,]+)\s*$/i);
    let name,qty=1,sub=0;if(m){name=m[1];qty=parseInt(m[2],10);sub=parseInt(m[3].replace(/[.,]/g,''),10);}else if(m2){name=m2[1];sub=parseInt(m2[2].replace(/[.,]/g,''),10);}else{name=t;}
    name=name.replace(/^Packaging\s*:\s*/i,'').trim();if(!name||/^\(.*\)$/.test(name))continue;out.items.push({name:name,qty:qty,sub:sub});}}
  const norm=s=>String(s).toLowerCase().replace(/\s+/g,' ').trim();
- out.items=out.items.map(it=>{const p=(prods||[]).find(x=>norm(x.name)===norm(it.name));const qty=it.qty*out.sets;
-  if(p)return{product_id:p.product_id,name:p.name,description:p.description||'',unit:p.unit||'pcs',qty:qty,unit_price:Number(p.sell_price)||0,cost_price:(p.cost_price===''||p.cost_price==null)?'':Number(p.cost_price),set:false,comps:[],item_id:''};
-  out.unknown.push(it.name);return{product_id:'',name:it.name,description:'',unit:'pcs',qty:qty,unit_price:it.qty?Math.round(it.sub/it.qty):it.sub,cost_price:'',set:false,comps:[],item_id:''};});
+ const toks=x=>norm(x).replace(/[^a-z0-9]+/g,' ').split(' ').filter(Boolean),sim=(x,y)=>{const A1=new Set(toks(x)),B1=new Set(toks(y));if(!A1.size||!B1.size)return 0;let n=0;A1.forEach(t=>{if(B1.has(t))n++;});return n/(A1.size+B1.size-n);};
+ const pl=(prods||[]).filter(x=>x.is_active!==false&&String(x.is_active)!=='false');
+ out.items=out.items.map(it=>{let p=pl.find(x=>norm(x.name)===norm(it.name))||(prods||[]).find(x=>norm(x.name)===norm(it.name));let how='exact';
+  if(!p){let bs=0;pl.forEach(x=>{const sc=sim(it.name,x.name);if(sc>bs){bs=sc;p=x;}});if(bs>=0.5)how='near';else p=null;}
+  const qty=it.qty*out.sets;
+  if(p){if(how==='near')out.near.push(it.name+' → '+p.name);return{product_id:p.product_id,name:p.name,description:p.description||'',unit:p.unit||'pcs',qty:qty,unit_price:Number(p.sell_price)||0,cost_price:(p.cost_price===''||p.cost_price==null)?'':Number(p.cost_price),set:false,comps:[],item_id:'',needsPick:false};}
+  out.unknown.push(it.name);return{product_id:'',name:it.name,description:'',unit:'pcs',qty:qty,unit_price:it.qty?Math.round(it.sub/it.qty):it.sub,cost_price:'',set:false,comps:[],item_id:'',needsPick:true};});
  return out;}
 window.AeneWaParse=parseWa;
 const blankItem=()=>({item_id:'',product_id:'',name:'',description:'',unit:'pcs',qty:1,unit_price:0,cost_price:'',set:false,comps:[]});
@@ -60,13 +65,17 @@ async function vEdit(el,my){
  if(edit&&st.paid>0)wrap.appendChild(h('div',{class:'note'},'Sudah ada pembayaran '+rp(st.paid)+'. Total baru tidak boleh lebih kecil dari itu.'));
  // --- pelanggan
  if(!edit&&!dup){const ta=h('textarea',{class:'search',rows:'4',placeholder:'Tempel pesan WA dari pelanggan di sini','aria-label':'Pesan WA pelanggan',id:'f-wa-paste',style:'width:100%'}),msg=h('p',{class:'sub',id:'f-wa-msg'},'');
-  const go=h('button',{class:'btn',type:'button',id:'f-wa-go',onclick:()=>{const r=parseWa(ta.value,prods);if(!r.name&&!r.address&&!r.items.length){msg.textContent='Format tidak dikenali. Tempel pesan lengkap dari katalog.';return;}
-   const ex=r.name?activeC.find(c=>String(c.name||'').trim().toLowerCase()===r.name.toLowerCase()):null;
-   if(ex){st.customer_id=ex.customer_id;st.manual=null;}else if(r.name){st.customer_id='';st.manual={cust_name:r.name,cust_org:'',cust_whatsapp:'',cust_email:'',cust_address:r.address};}
+  const go=h('button',{class:'btn',type:'button',id:'f-wa-go',onclick:async()=>{const r=parseWa(ta.value,prods);if(!r.name&&!r.address&&!r.wa&&!r.items.length){msg.textContent='Format tidak dikenali. Tempel pesan lengkap dari katalog.';return;}
+   const nz=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),ex=r.name?activeC.find(c=>String(c.name||'').trim().toLowerCase()===r.name.toLowerCase()):null,extra=[];let note='';
+   if(ex){const up={};if(!String(ex.address||'').trim()&&r.address)up.address=r.address;else if(r.address&&nz(ex.address).indexOf(nz(r.address))<0&&nz(r.address).indexOf(nz(ex.address))<0)extra.push('Alamat kirim (dari pesan WA): '+r.address);
+    if(!String(ex.whatsapp||'').trim()&&r.wa)up.whatsapp=r.wa;else if(r.wa&&nz(ex.whatsapp)&&nz(ex.whatsapp)!==nz(r.wa))extra.push('No. WA (dari pesan WA): '+r.wa);
+    if(Object.keys(up).length){try{await api('customers.save',Object.assign({customer_id:ex.customer_id,name:ex.name},up));Object.assign(ex,up);st.refreshCust=true;note=' · data pelanggan dilengkapi'+(up.address?' (alamat)':'')+(up.whatsapp?' (WA)':'');}catch(e){msg.textContent='Gagal melengkapi data pelanggan: '+String(e.message||e);return;}}
+    st.customer_id=ex.customer_id;st.manual=null;}
+   else if(r.name){st.customer_id='';st.manual={cust_name:r.name,cust_org:'',cust_whatsapp:r.wa,cust_email:'',cust_address:r.address};}
    if(r.items.length){st.items=r.items;drawItems();}
-   if(r.design){st.notes=r.design;if(typeof nt!=='undefined'&&nt)nt.value=r.design;}
+   const dn=[r.design].concat(extra).filter(Boolean).join('\n');if(dn){st.notes=dn;if(typeof nt!=='undefined'&&nt)nt.value=dn;}
    drawCust();totals();
-   msg.textContent='Terisi: '+(r.name||'tanpa nama')+(r.address?' · alamat':' · alamat kosong')+' · '+r.items.length+' item'+(ex?' · pelanggan lama dipakai':'')+(r.unknown.length?'. Belum ada di katalog (cek harganya): '+r.unknown.join(', '):'')+'. Periksa lalu simpan sebagai Draft.';}},'Isi otomatis');
+   msg.textContent='Terisi: '+(r.name||'tanpa nama')+(r.wa?' · WA':' · WA kosong')+(r.address?' · alamat':' · alamat kosong')+' · '+r.items.length+' item'+(ex?' · pelanggan lama dipakai':'')+note+'.'+(r.near.length?' Dicocokkan otomatis, cek: '+r.near.join('; ')+'.':'')+(r.unknown.length?' BELUM ADA di katalog, pilih manual lewat "Dari katalog": '+r.unknown.join(', ')+'.':'')+(extra.length?' Data pesan yang beda dari data pelanggan ditaruh di catatan.':'')+' Periksa lalu simpan sebagai Draft.';}},'Isi otomatis');
   wrap.appendChild(h('div',{class:'card'},h('div',{class:'sub'},'Tempel pesanan dari WA'),ta,h('div',{class:'btnrow'},go),msg));}
  const cbox=h('div',{class:'card'});wrap.appendChild(cbox);
  function drawCust(){cbox.textContent='';cbox.appendChild(h('div',{class:'sub'},'Pelanggan'));
@@ -168,7 +177,7 @@ async function vEdit(el,my){
  function payload(){const p={items:st.items.map(i=>({item_id:i.item_id,product_id:i.product_id,name:i.name.trim(),description:i.description,unit:i.set?'set':(i.unit||'pcs'),qty:i.qty,unit_price:i.unit_price,cost_price:i.set?setCostOf(i.comps):i.cost_price,components:i.set?i.comps.map(c=>({product_id:c.product_id,name:c.name.trim(),qty:c.qty,unit:c.unit||'pcs',unit_price:c.unit_price,cost_price:c.cost_price})):undefined})),
    issue_date:st.issue,due_date:st.issue,discount_type:st.dt,discount_value:st.dv,tax_rate:st.tax,shipping_fee:st.ship,extras:st.ex.map(l=>({name:l.name.trim(),qty:l.qty,unit_price:l.unit_price})),notes:st.notes,terms:st.terms,deadline_date:st.deadline};
   if(st.customer_id){p.customer_id=st.customer_id;if(st.refreshCust)p.refresh_customer=true;}else if(st.manual)Object.assign(p,st.manual);return p;}
- function check(){if(!st.customer_id&&!st.manual)return'Pilih pelanggan terlebih dahulu.';if(!st.issue)return'Tanggal terbit wajib diisi.';
+ function check(){if(!st.customer_id&&!st.manual)return'Pilih pelanggan terlebih dahulu.';{const bad=st.items.find(it=>it.needsPick&&!it.product_id);if(bad)return'Item "'+bad.name+'" dari pesan WA belum dipilih dari katalog. Tekan "Dari katalog" pada item itu lalu pilih produknya, supaya masuk laporan penjualan.';}if(!st.issue)return'Tanggal terbit wajib diisi.';
   for(let i=0;i<st.items.length;i++){const it=st.items[i];if(!it.name.trim())return'Nama item '+(i+1)+' wajib diisi.';if(it.set){if(!it.comps.length)return'Set '+(i+1)+' harus punya minimal 1 isi.';for(const c of it.comps){if(!c.name.trim())return'Nama isi pada set '+(i+1)+' wajib diisi.';if(!(c.qty>0))return'Jumlah isi pada set '+(i+1)+' harus lebih dari 0.';}}if(!(it.qty>0))return'Qty item '+(i+1)+' harus lebih dari 0.';}
   for(let i=0;i<st.ex.length;i++){const l=st.ex[i];if(!l.name.trim())return'Nama biaya tambahan '+(i+1)+' wajib diisi.';if(!(l.qty>0))return'Jumlah biaya tambahan '+(i+1)+' harus lebih dari 0.';}
   if(edit&&st.t.grand_total<st.paid)return'Total baru ('+rp(st.t.grand_total)+') lebih kecil dari pembayaran yang sudah tercatat ('+rp(st.paid)+').';return'';}
