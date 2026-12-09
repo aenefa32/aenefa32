@@ -213,7 +213,7 @@ function showSetup(msg){$('splash').hidden=true;const l=$('login');l.hidden=fals
 function warm(){try{if(C.apiUrl)fetch(C.apiUrl,{mode:'no-cors',cache:'no-store'}).catch(()=>{});}catch(e){}}// bangunkan server Google sebelum permintaan pertama
 let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();}else if(hiddenAt&&Date.now()-hiddenAt>120000){warm();hiddenAt=0;}});
 function prefetch(){if(!S.sess&&!S.token)return;const run=()=>{api('customers.list').catch(()=>{});api('products.list').catch(()=>{});};setTimeout(run,1200);}
-if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('Versi baru siap. Muat ulang halaman untuk memakainya.');});}
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){if(/invoice-edit|\/edit/.test(location.hash))toast('Versi baru siap. Selesaikan dulu, lalu tutup & buka lagi aplikasinya.');else{toast('Memperbarui ke versi baru…');setTimeout(()=>location.reload(),600);}}});}
 async function start(){
  if(window.top!==window.self){try{window.top.location=window.self.location;}catch(e){}document.documentElement.hidden=true;return;}// anti-clickjacking: tidak mau dibuka di dalam frame situs lain
  warm();

@@ -7,9 +7,8 @@ const act=x=>x.is_active===true||String(x.is_active).toUpperCase()==='TRUE';
 
 // ---------- form pelanggan (dipakai juga oleh editor invoice) ----------
 A.custForm=function(b,cur,done){cur=cur||{};const err=h('div');b.appendChild(err);
- const f={name:ui.text({value:cur.name||'',maxlength:'100','aria-label':'Nama',id:'c-name'}),organization:ui.text({value:cur.organization||'',maxlength:'100','aria-label':'Instansi'}),whatsapp:ui.text({value:cur.whatsapp||'',inputmode:'tel',maxlength:'30','aria-label':'WhatsApp',id:'c-wa'}),
-  email:ui.text({value:cur.email||'',inputmode:'email',maxlength:'100','aria-label':'Email'}),address:ui.area(cur.address||'',{rows:'2',maxlength:'300','aria-label':'Alamat'}),city:ui.text({value:cur.city||'',maxlength:'60','aria-label':'Kota'}),notes:ui.area(cur.notes||'',{rows:'2',maxlength:'500','aria-label':'Catatan'})};
- [['Nama *','name'],['Instansi / sekolah','organization'],['WhatsApp','whatsapp'],['Email','email'],['Alamat','address'],['Kota','city'],['Catatan','notes']].forEach(x=>b.appendChild(ui.field(x[0],f[x[1]])));
+ const f={name:ui.text({value:cur.name||'',maxlength:'100','aria-label':'Nama',id:'c-name'}),address:ui.area(cur.address||'',{rows:'3',maxlength:'300','aria-label':'Alamat',id:'c-addr'}),whatsapp:ui.text({value:cur.whatsapp||'',inputmode:'tel',maxlength:'30','aria-label':'No. WhatsApp',id:'c-wa'})};
+ [['Nama *','name'],['Alamat','address'],['No. WhatsApp','whatsapp']].forEach(x=>b.appendChild(ui.field(x[0],f[x[1]])));
  const go=h('button',{class:'btn pri',type:'button',id:'c-save'},'Simpan');
  go.addEventListener('click',()=>{const v={};Object.keys(f).forEach(k=>{v[k]=f[k].value.trim();});if(!v.name){ui.banner(b,'Nama wajib diisi.');return;}
   ui.run(go,async()=>{if(cur.customer_id)v.customer_id=cur.customer_id;const r=await api('customers.save',v);await done(Object.assign({},cur,v,{customer_id:r.id,is_active:true}));},m=>ui.banner(b,m));});
