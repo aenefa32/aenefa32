@@ -6,7 +6,7 @@ const PILL={Paid:['p-paid','Lunas'],'Partially Paid':['p-part','Dibayar Sebagian
 const pill=s=>{const p=PILL[s]||['p-draft',s];return h('span',{class:'pill '+p[0]},p[1]);};
 
 // Tempel pesan WA dari katalog (format seragam): Nama / Alamat pengiriman / Pesanan (• nama × qty = Rp) / Jumlah pesanan / Desain.
-function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\n').map(x=>x.trim().replace(/^\*\s+/,'• ').replace(/^[*_~`]+|[*_~`]+$/g,'').replace(/^([^:]{1,30})[*_~`]+\s*:/,'$1:').trim()),out={name:'',wa:'',address:'',design:'',items:[],sets:1,unknown:[],near:[]};
+function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\n').map(x=>x.trim().replace(/^\*\s+/,'• ').replace(/^[*_~`]+|[*_~`]+$/g,'').replace(/^([^:]{1,30})[*_~`]+\s*:/,'$1:').trim()),out={name:'',wa:'',address:'',design:'',items:[],sets:1,unknown:[],near:[],sugg:[]};
  const LAB='(?:Nama(?:\\s+(?:penerima|pemesan|lengkap))?|No\\.?\\s*(?:WhatsApp|WA|HP|Telepon)|WhatsApp|WA|HP|Telepon|Alamat(?:\\s+pengiriman)?|Pesanan|Total|Harga per hampers|Jumlah pesanan|Desain|Catatan desain|Catatan)';
  const isLab=l=>new RegExp('^'+LAB+'\\s*:','i').test(l);
  const val=(l,k)=>{const m=l.match(new RegExp('^'+k+'\\s*:\\s*(.*)$','i'));return m?m[1].trim():null;};
@@ -33,7 +33,9 @@ function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\
  const toks=x=>norm(x).replace(/[^a-z0-9]+/g,' ').split(' ').filter(Boolean),sim=(x,y)=>{const A1=new Set(toks(x)),B1=new Set(toks(y));if(!A1.size||!B1.size)return 0;let n=0;A1.forEach(t=>{if(B1.has(t))n++;});return n/(A1.size+B1.size-n);};
  const pl=(prods||[]).filter(x=>x.is_active!==false&&String(x.is_active)!=='false');
  out.items=out.items.map(it=>{let p=pl.find(x=>norm(x.name)===norm(it.name))||(prods||[]).find(x=>norm(x.name)===norm(it.name));let how='exact';
-  if(!p){let bs=0;pl.forEach(x=>{const sc=sim(it.name,x.name);if(sc>bs){bs=sc;p=x;}});if(bs>=0.5)how='near';else p=null;}
+  if(!p){const ta=new Set(toks(it.name)),sub=(X,Y)=>{let ok=X.size>0;X.forEach(t=>{if(!Y.has(t))ok=false;});return ok;};
+   const cand=pl.filter(x=>{const tb=new Set(toks(x.name));return sub(ta,tb);});
+   if(cand.length===1){p=cand[0];how='near';}else{p=null;const sg=pl.map(x=>[sim(it.name,x.name),x.name]).filter(z=>z[0]>=0.3).sort((u,v)=>v[0]-u[0]).slice(0,3).map(z=>z[1]);if(sg.length)out.sugg.push(it.name+' (mirip: '+sg.join(' / ')+')');}}
   const qty=it.qty*out.sets;
   if(p){if(how==='near')out.near.push(it.name+' → '+p.name);return{product_id:p.product_id,name:p.name,description:p.description||'',unit:p.unit||'pcs',qty:qty,unit_price:Number(p.sell_price)||0,cost_price:(p.cost_price===''||p.cost_price==null)?'':Number(p.cost_price),set:false,comps:[],item_id:'',needsPick:false};}
   out.unknown.push(it.name);return{product_id:'',name:it.name,description:'',unit:'pcs',qty:qty,unit_price:it.qty?Math.round(it.sub/it.qty):it.sub,cost_price:'',set:false,comps:[],item_id:'',needsPick:true};});
@@ -84,7 +86,7 @@ async function vEdit(el,my){
    if(r.items.length){st.items=r.items;drawItems();}
    const dn=[r.design].concat(extra).filter(Boolean).join('\n');if(dn){st.notes=dn;if(typeof nt!=='undefined'&&nt)nt.value=dn;}
    drawCust();totals();
-   msg.textContent='Terisi: '+(r.name||'tanpa nama')+(r.wa?' · WA':' · WA kosong')+(r.address?' · alamat':' · alamat kosong')+' · '+r.items.length+' item'+(ex?' · pelanggan lama dipakai':'')+note+'.'+(r.near.length?' Dicocokkan otomatis, cek: '+r.near.join('; ')+'.':'')+(r.unknown.length?' BELUM ADA di katalog, pilih manual lewat "Dari katalog": '+r.unknown.join(', ')+'.':'')+(extra.length?' Data pesan yang beda dari data pelanggan ditaruh di catatan.':'')+' Periksa lalu simpan sebagai Draft.';}},'Isi otomatis');
+   msg.textContent='Terisi: '+(r.name||'tanpa nama')+(r.wa?' · WA':' · WA kosong')+(r.address?' · alamat':' · alamat kosong')+' · '+r.items.length+' item'+(ex?' · pelanggan lama dipakai':'')+note+'.'+(r.near.length?' Dicocokkan otomatis, cek: '+r.near.join('; ')+'.':'')+(r.unknown.length?' BELUM cocok dengan katalog, pilih manual lewat "Dari katalog": '+(r.sugg.length?r.unknown.map(u=>{const z=r.sugg.find(q=>q.indexOf(u+' (')===0);return z||u;}).join(', '):r.unknown.join(', '))+'.':'')+(extra.length?' Data pesan yang beda dari data pelanggan ditaruh di catatan.':'')+' Periksa lalu simpan sebagai Draft.';}},'Isi otomatis');
   wrap.appendChild(h('div',{class:'card'},h('div',{class:'sub'},'Tempel pesanan dari WA'),ta,h('div',{class:'btnrow'},go),msg));}
  const cbox=h('div',{class:'card'});wrap.appendChild(cbox);
  function drawCust(){cbox.textContent='';cbox.appendChild(h('div',{class:'sub'},'Pelanggan'));
