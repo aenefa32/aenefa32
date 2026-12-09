@@ -79,7 +79,7 @@ async function vEdit(el,my){
  wrap.appendChild(h('h2',{class:'sec'},edit?'Ubah '+iv.invoice_number:(dup?'Duplikat invoice':'Invoice baru')));
  if(edit&&st.paid>0)wrap.appendChild(h('div',{class:'note'},'Sudah ada pembayaran '+rp(st.paid)+'. Total baru tidak boleh lebih kecil dari itu.'));
  // --- pelanggan
- if(!edit&&!dup){const ta=h('textarea',{class:'search',rows:'4',placeholder:'Tempel pesan WA dari pelanggan di sini','aria-label':'Pesan WA pelanggan',id:'f-wa-paste',style:'width:100%'}),msg=h('p',{class:'sub',id:'f-wa-msg'},'');const vr=h('p',{class:'sub',style:'opacity:.6;font-size:11px',id:'f-wa-ver'},'Versi aplikasi: v40');
+ if(!edit&&!dup){const ta=h('textarea',{class:'search',rows:'4',placeholder:'Tempel pesan WA dari pelanggan di sini','aria-label':'Pesan WA pelanggan',id:'f-wa-paste',style:'width:100%'}),msg=h('p',{class:'sub',id:'f-wa-msg'},'');const vr=h('p',{class:'sub',style:'opacity:.6;font-size:11px',id:'f-wa-ver'},'Versi aplikasi: v41');
   const go=h('button',{class:'btn',type:'button',id:'f-wa-go',onclick:async()=>{const r=parseWa(ta.value,prods);if(!r.name&&!r.address&&!r.wa&&!r.items.length){msg.textContent='Format tidak dikenali. Tempel pesan lengkap dari katalog.';return;}
    const added=[],fails=[];if(r.items.some(i=>i.needsPick)){let kat=null;try{kat=A.katsync&&A.katsync.load?await A.katsync.load():null;}catch(e){}
     const nk=x=>String(x||'').toLowerCase().replace(/[×x]/g,'x').replace(/[^a-z0-9]+/g,' ').trim();
@@ -283,6 +283,12 @@ function orderCard(v,reload,errBox){const iv=v.invoice,o=v.order,can=iv.state===
    setStatus({invoice_id:iv.invoice_id,get ver(){return ordVer(o);},cur:prev,balance:v.balance,afterDone:true,opt:x=>{o.fulfillment_status=x;mark(x);},ok:(n,r)=>{if(r&&r.order)Object.assign(o,r.order);},undo:()=>{o.fulfillment_status=prev;mark(prev);}},st,reload,m=>ui.banner(errBox,m));}},A.OST[st][0]))));
   card.appendChild(h('div',{class:'sub'},'Status bisa dimajukan atau dikembalikan bila salah ketuk. Selesai otomatis saat pesanan Dikirim dan invoice sudah lunas.'));}
  else card.appendChild(h('div',{class:'sub'},'Status tidak bisa diubah karena invoice belum terbit atau sudah dibatalkan.'));
+ if(can){// ACC desain: belum diajukan -> menunggu ACC / revisi -> ACC (tanggal ACC tersimpan)
+  const DES=[['','Belum diajukan'],['Waiting','Menunggu ACC'],['Revision','Revisi'],['Approved','ACC \u2713']],dsOf=()=>{const t=String(o.production_notes||''),i=t.indexOf('|');return{st:i<0?'':t.slice(0,i),dt:i<0?'':t.slice(i+1)};};
+  const line=h('div',{class:'sub',id:'d-design-st',style:'margin-top:10px'},''),chips=h('div',{class:'chips',role:'group','aria-label':'Status ACC desain',id:'d-design-chips',style:'flex-wrap:wrap;overflow:visible'});
+  const paint=()=>{const c=dsOf();line.textContent='Desain: '+(DES.find(x=>x[0]===c.st)||DES[0])[1]+(c.st==='Approved'&&c.dt?' ('+fdate(c.dt)+')':'');chips.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ds===c.st)));};
+  DES.forEach(d=>chips.appendChild(h('button',{class:'chip',type:'button','data-ds':d[0],onclick:async()=>{if(dsOf().st===d[0])return;try{const r=await api('orders.update',{invoice_id:iv.invoice_id,ver:ordVer(o),design_status:d[0]});if(r&&r.order)Object.assign(o,r.order);paint();A.toast('Desain: '+d[1]);try{delete S.cache.inv;}catch(e){}}catch(e){ui.banner(errBox,/Tidak ada perubahan/.test(e.message)?'Status desain tidak berubah. Pastikan backend (Api.gs) sudah diperbarui untuk fitur ACC desain.':e.message);}}},d[1])));
+  card.appendChild(line);card.appendChild(chips);paint();}
  return card;}
 function dlForm(v,reload){const iv=v.invoice,o=v.order;ui.sheet('Deadline pesanan',(b,close)=>{const dt=h('input',{type:'date',value:o.deadline_date||'','aria-label':'Deadline',id:'o-dlin'});b.appendChild(ui.field('Deadline selesai',dt));
  const go=h('button',{class:'btn pri',type:'button',id:'o-dlsave'},'Simpan');go.addEventListener('click',()=>ui.run(go,async()=>{await api('orders.update',{invoice_id:iv.invoice_id,ver:ordVer(o),deadline_date:dt.value});close();A.toast('Deadline disimpan');await reload();},m=>ui.banner(b,m)));

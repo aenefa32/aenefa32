@@ -85,7 +85,7 @@ async function vSettings(el){
  el.appendChild(h('h2',{class:'sec'},'Aturan invoice'));el.appendChild(h('div',{class:'card'},h('div',{class:'grid2'},ui.field('PPN default (%)',f.tax_default_rate)),ui.field('Syarat & ketentuan default',f.terms_and_conditions)));
  el.appendChild(h('h2',{class:'sec'},'Template WhatsApp'));el.appendChild(h('div',{class:'card'},ui.field('Pesan',f.wa_template,'Kata kunci: {nama} {nomor} {total} {sisa} {bisnis}. PDF dibuat lewat tombol "PDF & WhatsApp" di detail invoice.')));
  const sig=ui.text({value:s.signature_name||'',placeholder:'Kosong = kata pertama nama usaha','aria-label':'Nama penutup PDF',maxlength:'60',id:'s-sig'});
- el.appendChild(h('h2',{class:'sec'},'Penutup PDF invoice'));el.appendChild(h('div',{class:'card'},sbox,smsg,ui.field('Nama di bawah "Hormat kami," (dipakai bila tanpa gambar)',sig)));
+ el.appendChild(h('h2',{class:'sec'},'Cadangan data'));if(A.backupCard)el.appendChild(A.backupCard());el.appendChild(h('h2',{class:'sec'},'Penutup PDF invoice'));el.appendChild(h('div',{class:'card'},sbox,smsg,ui.field('Nama di bawah "Hormat kami," (dipakai bila tanpa gambar)',sig)));
  const cal=h('input',{type:'checkbox',id:'s-cal','aria-label':'Masukkan deadline ke Google Kalender otomatis'});cal.checked=String(s.calendar_auto)!=='false';const calMsg=h('div');
  const calAll=h('button',{class:'btn',type:'button',id:'s-calall'},'Masukkan semua deadline yang ada ke Kalender');
  calAll.addEventListener('click',()=>ui.run(calAll,async()=>{const r=await api('calendar.sync_all');if(r&&r.status==='no_permission'){ui.banner(calMsg,r.message);return;}ui.banner(calMsg,'');A.toast('Kalender diperbarui: '+(r.created||0)+' baru, '+(r.updated||0)+' diperbarui');},m=>ui.banner(calMsg,m)));
