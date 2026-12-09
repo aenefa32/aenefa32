@@ -90,7 +90,10 @@ async function vEdit(el,my){
     if(!String(ex.whatsapp||'').trim()&&r.wa)up.whatsapp=r.wa;else if(r.wa&&nz(ex.whatsapp)&&nz(ex.whatsapp)!==nz(r.wa))extra.push('No. WA (dari pesan WA): '+r.wa);
     if(Object.keys(up).length){try{await api('customers.save',Object.assign({customer_id:ex.customer_id,name:ex.name},up));Object.assign(ex,up);st.refreshCust=true;note=' · data pelanggan dilengkapi'+(up.address?' (alamat)':'')+(up.whatsapp?' (WA)':'');}catch(e){msg.textContent='Gagal melengkapi data pelanggan: '+String(e.message||e);return;}}
     st.customer_id=ex.customer_id;st.manual=null;}
-   else if(r.name){st.customer_id='';st.manual={cust_name:r.name,cust_org:'',cust_whatsapp:r.wa,cust_email:'',cust_address:r.address};}
+   else if(r.name){let nc=null;const base={name:r.name};if(r.address)base.address=r.address.slice(0,300);
+    for(const extra of [r.wa?{whatsapp:r.wa}:{},{}]){try{const res=await api('customers.save',Object.assign({},base,extra));if(res&&res.id){nc=Object.assign({customer_id:res.id,organization:'',whatsapp:'',email:'',address:'',city:'',notes:'',is_active:true},base,extra);break;}}catch(e){}}
+    if(nc){activeC.push(nc);st.customer_id=nc.customer_id;st.manual=null;note=' · pelanggan baru otomatis dibuat';}
+    else{st.customer_id='';st.manual={cust_name:r.name,cust_org:'',cust_whatsapp:r.wa,cust_email:'',cust_address:r.address};}}
    if(r.items.length){st.items=r.items;drawItems();}
    const dn=[r.design].concat(extra).filter(Boolean).join('\n');if(dn){st.notes=dn;if(typeof nt!=='undefined'&&nt)nt.value=dn;}
    drawCust();totals();
