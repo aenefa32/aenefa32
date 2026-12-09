@@ -4,6 +4,27 @@ const h=A.h,ui=A.ui,rp=A.rp,fdate=A.fdate,S=A.S,api=A.api,calc=window.AeneCalc.c
 const METHODS=['BCA','BRI','Mandiri'];
 const PILL={Paid:['p-paid','Lunas'],'Partially Paid':['p-part','Dibayar Sebagian'],Unpaid:['p-unpaid','Belum Dibayar'],Overdue:['p-over','Jatuh Tempo'],Draft:['p-draft','Draft'],Cancelled:['p-cancel','Dibatalkan']};
 const pill=s=>{const p=PILL[s]||['p-draft',s];return h('span',{class:'pill '+p[0]},p[1]);};
+
+// Tempel pesan WA dari katalog (format seragam): Nama / Alamat pengiriman / Pesanan (• nama × qty = Rp) / Jumlah pesanan / Desain.
+function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\n').map(x=>x.trim()),out={name:'',address:'',design:'',items:[],sets:1,unknown:[]};
+ const val=(l,k)=>{const m=l.match(new RegExp('^'+k+'\\s*:\\s*(.*)$','i'));return m?m[1].trim():null;};
+ const clean=v=>/^\(.*\)$/.test(v)?'':v;let mode='';
+ for(let i=0;i<L.length;i++){const l=L[i];if(!l)continue;let v;
+  if((v=val(l,'Nama'))!==null){out.name=clean(v);mode='';continue;}
+  if((v=val(l,'Alamat pengiriman'))!==null||(v=val(l,'Alamat'))!==null){out.address=clean(v);mode='';continue;}
+  if((v=val(l,'Jumlah pesanan'))!==null){const m=v.match(/(\d+)/);if(m)out.sets=Math.max(1,parseInt(m[1],10));mode='';continue;}
+  if((v=val(l,'Desain'))!==null||(v=val(l,'Catatan desain'))!==null){let d=clean(v);while(i+1<L.length&&L[i+1]&&!/^(Nama|Alamat|Pesanan|Total|Harga per hampers|Jumlah pesanan)\s*:/i.test(L[i+1])){d+=(d?'\n':'')+L[i+1];i++;}out.design=d;mode='';continue;}
+  if(/^Pesanan\s*:/i.test(l)){mode='items';continue;}
+  if(/^(Total|Harga per hampers)\s*:/i.test(l)){mode='';continue;}
+  if(mode==='items'&&/^[•\-\*]/.test(l)){let t=l.replace(/^[•\-\*]\s*/,'');const m=t.match(/^(.*?)\s*[×x]\s*(\d+)\s*=\s*Rp\s*([\d.,]+)\s*$/i),m2=t.match(/^(.*?)\s*=\s*Rp\s*([\d.,]+)\s*$/i);
+   let name,qty=1,sub=0;if(m){name=m[1];qty=parseInt(m[2],10);sub=parseInt(m[3].replace(/[.,]/g,''),10);}else if(m2){name=m2[1];sub=parseInt(m2[2].replace(/[.,]/g,''),10);}else{name=t;}
+   name=name.replace(/^Packaging\s*:\s*/i,'').trim();if(!name||/^\(.*\)$/.test(name))continue;out.items.push({name:name,qty:qty,sub:sub});}}
+ const norm=s=>String(s).toLowerCase().replace(/\s+/g,' ').trim();
+ out.items=out.items.map(it=>{const p=(prods||[]).find(x=>norm(x.name)===norm(it.name));const qty=it.qty*out.sets;
+  if(p)return{product_id:p.product_id,name:p.name,description:p.description||'',unit:p.unit||'pcs',qty:qty,unit_price:Number(p.sell_price)||0,cost_price:(p.cost_price===''||p.cost_price==null)?'':Number(p.cost_price),set:false,comps:[],item_id:''};
+  out.unknown.push(it.name);return{product_id:'',name:it.name,description:'',unit:'pcs',qty:qty,unit_price:it.qty?Math.round(it.sub/it.qty):it.sub,cost_price:'',set:false,comps:[],item_id:''};});
+ return out;}
+window.AeneWaParse=parseWa;
 const blankItem=()=>({item_id:'',product_id:'',name:'',description:'',unit:'pcs',qty:1,unit_price:0,cost_price:'',set:false,comps:[]});
 // Pemilih produk dengan kolom cari (katalog banyak): ketik sebagian nama/kategori, semua kata harus cocok. multi=true: sheet tetap terbuka untuk menambah beberapa isi set.
 function pickProduct(prods,onPick,multi){ui.sheet(multi?'Tambah isi set':'Pilih dari katalog',(b,close)=>{
@@ -38,6 +59,15 @@ async function vEdit(el,my){
  wrap.appendChild(h('h2',{class:'sec'},edit?'Ubah '+iv.invoice_number:(dup?'Duplikat invoice':'Invoice baru')));
  if(edit&&st.paid>0)wrap.appendChild(h('div',{class:'note'},'Sudah ada pembayaran '+rp(st.paid)+'. Total baru tidak boleh lebih kecil dari itu.'));
  // --- pelanggan
+ if(!edit&&!dup){const ta=h('textarea',{class:'search',rows:'4',placeholder:'Tempel pesan WA dari pelanggan di sini','aria-label':'Pesan WA pelanggan',id:'f-wa-paste',style:'width:100%'}),msg=h('p',{class:'sub',id:'f-wa-msg'},'');
+  const go=h('button',{class:'btn',type:'button',id:'f-wa-go',onclick:()=>{const r=parseWa(ta.value,prods);if(!r.name&&!r.address&&!r.items.length){msg.textContent='Format tidak dikenali. Tempel pesan lengkap dari katalog.';return;}
+   const ex=r.name?activeC.find(c=>String(c.name||'').trim().toLowerCase()===r.name.toLowerCase()):null;
+   if(ex){st.customer_id=ex.customer_id;st.manual=null;}else if(r.name){st.customer_id='';st.manual={cust_name:r.name,cust_org:'',cust_whatsapp:'',cust_email:'',cust_address:r.address};}
+   if(r.items.length){st.items=r.items;drawItems();}
+   if(r.design){st.notes=r.design;if(typeof nt!=='undefined'&&nt)nt.value=r.design;}
+   drawCust();totals();
+   msg.textContent='Terisi: '+(r.name||'tanpa nama')+(r.address?' · alamat':' · alamat kosong')+' · '+r.items.length+' item'+(ex?' · pelanggan lama dipakai':'')+(r.unknown.length?'. Belum ada di katalog (cek harganya): '+r.unknown.join(', '):'')+'. Periksa lalu simpan sebagai Draft.';}},'Isi otomatis');
+  wrap.appendChild(h('div',{class:'card'},h('div',{class:'sub'},'Tempel pesanan dari WA'),ta,h('div',{class:'btnrow'},go),msg));}
  const cbox=h('div',{class:'card'});wrap.appendChild(cbox);
  function drawCust(){cbox.textContent='';cbox.appendChild(h('div',{class:'sub'},'Pelanggan'));
   const sel=ui.select([['','— Pilih pelanggan —']].concat(activeC.map(c=>[c.customer_id,c.name+(c.organization?' · '+c.organization:'')])).concat(st.manual&&!st.customer_id?[['__manual',st.manual.cust_name+' (tanpa data pelanggan)']]:[]),st.customer_id||(st.manual?'__manual':''),{'aria-label':'Pelanggan',id:'f-cust'});
@@ -193,7 +223,7 @@ function draw(el,v,my){const iv=v.invoice,t=v.totals,owner=S.boot.user.role==='o
  // pembayaran
  el.appendChild(h('h2',{class:'sec'},'Pembayaran'));
  if(!v.payments.length)el.appendChild(h('p',{class:'sub'},'Belum ada pembayaran.'));
- v.payments.slice().sort((a,b)=>String(b.payment_date).localeCompare(String(a.payment_date))||String(b.created_at||'').localeCompare(String(a.created_at||''))).forEach(p=>{const ok=p.status==='valid';
+ v.payments.map((p,i)=>[p,i]).sort((a,b)=>String(b[0].payment_date).localeCompare(String(a[0].payment_date))||String(b[0].created_at||'').localeCompare(String(a[0].created_at||''))||b[1]-a[1]).map(x=>x[0]).forEach(p=>{const ok=p.status==='valid';
   el.appendChild(h('div',{class:'item pay'+(ok?'':' void')},h('div',{class:'row'},h('div',null,h('b',null,rp(p.amount)),h('span',{class:'sub'},' · '+p.payment_type)),ok?null:h('span',{class:'pill p-cancel'},'Dibatalkan')),
    h('div',{class:'sub'},fdate(p.payment_date)+' · '+p.method+(p.reference_no?' · '+p.reference_no:'')),p.notes?h('div',{class:'sub'},p.notes):null,!ok&&p.void_reason?h('div',{class:'sub'},'Alasan: '+p.void_reason):null,
    ok&&iv.state!=='Cancelled'?h('button',{class:'linkbtn',type:'button','data-void':p.payment_id,onclick:async e=>{const btn=e.currentTarget,r=await ui.confirm({title:'Batalkan pembayaran?',message:rp(p.amount)+' ('+p.method+') akan ditandai dibatalkan. Catatan tetap tersimpan.',reason:{label:'Alasan pembatalan (wajib)',required:true},danger:true,okText:'Batalkan Pembayaran',cancelText:'Kembali'});if(!r)return;act(btn,()=>api('payments.void',{payment_id:p.payment_id,reason:r.reason}));}},'Batalkan pembayaran'):null));});
