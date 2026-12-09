@@ -6,20 +6,29 @@ const PILL={Paid:['p-paid','Lunas'],'Partially Paid':['p-part','Dibayar Sebagian
 const pill=s=>{const p=PILL[s]||['p-draft',s];return h('span',{class:'pill '+p[0]},p[1]);};
 
 // Tempel pesan WA dari katalog (format seragam): Nama / Alamat pengiriman / Pesanan (• nama × qty = Rp) / Jumlah pesanan / Desain.
-function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\n').map(x=>x.trim()),out={name:'',wa:'',address:'',design:'',items:[],sets:1,unknown:[],near:[]};
+function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\n').map(x=>x.trim().replace(/^\*\s+/,'• ').replace(/^[*_~`]+|[*_~`]+$/g,'').replace(/^([^:]{1,30})[*_~`]+\s*:/,'$1:').trim()),out={name:'',wa:'',address:'',design:'',items:[],sets:1,unknown:[],near:[]};
+ const LAB='(?:Nama(?:\\s+(?:penerima|pemesan|lengkap))?|No\\.?\\s*(?:WhatsApp|WA|HP|Telepon)|WhatsApp|WA|HP|Telepon|Alamat(?:\\s+pengiriman)?|Pesanan|Total|Harga per hampers|Jumlah pesanan|Desain|Catatan desain|Catatan)';
+ const isLab=l=>new RegExp('^'+LAB+'\\s*:','i').test(l);
  const val=(l,k)=>{const m=l.match(new RegExp('^'+k+'\\s*:\\s*(.*)$','i'));return m?m[1].trim():null;};
- const clean=v=>/^\(.*\)$/.test(v)?'':v;let mode='';
+ const clean=v=>{v=String(v).replace(/^[*_~`\s]+|[*_~`\s]+$/g,'');return /^\(.*\)$/.test(v)?'':v;};let mode='';
+ const rpn=x=>parseInt(String(x).replace(/[^\d]/g,''),10)||0;
  for(let i=0;i<L.length;i++){const l=L[i];if(!l)continue;let v;
-  if((v=val(l,'Nama'))!==null){out.name=clean(v);mode='';continue;}
+  if((v=val(l,'Nama(?:\\s+(?:penerima|pemesan|lengkap))?'))!==null){out.name=clean(v);mode='';continue;}
   if((v=val(l,'(?:No\\.?\\s*)?(?:WhatsApp|WA|HP|Telepon)'))!==null){out.wa=clean(v).replace(/[^0-9+\-\s()]/g,'').trim();mode='';continue;}
-  if((v=val(l,'Alamat pengiriman'))!==null||(v=val(l,'Alamat'))!==null){out.address=clean(v);mode='';continue;}
+  if((v=val(l,'Alamat(?:\\s+pengiriman)?'))!==null){let d=clean(v);while(i+1<L.length&&L[i+1]&&!isLab(L[i+1])){d+=(d?', ':'')+L[i+1];i++;}out.address=d;mode='';continue;}
   if((v=val(l,'Jumlah pesanan'))!==null){const m=v.match(/(\d+)/);if(m)out.sets=Math.max(1,parseInt(m[1],10));mode='';continue;}
-  if((v=val(l,'Desain'))!==null||(v=val(l,'Catatan desain'))!==null){let d=clean(v);while(i+1<L.length&&L[i+1]&&!/^(Nama|No\.?\s*WhatsApp|WhatsApp|WA|HP|Alamat|Pesanan|Total|Harga per hampers|Jumlah pesanan)\s*:/i.test(L[i+1])){d+=(d?'\n':'')+L[i+1];i++;}out.design=d;mode='';continue;}
-  if(/^Pesanan\s*:/i.test(l)){mode='items';continue;}
+  if((v=val(l,'Desain'))!==null||(v=val(l,'Catatan desain'))!==null||(v=val(l,'Catatan'))!==null){let d=clean(v);while(i+1<L.length&&L[i+1]&&!isLab(L[i+1])){d+=(d?'\n':'')+L[i+1];i++;}out.design=d;mode='';continue;}
+  if(/^Pesanan\s*:/i.test(l)){mode='items';const r=l.replace(/^Pesanan\s*:\s*/i,'');if(!r)continue;}
   if(/^(Total|Harga per hampers)\s*:/i.test(l)){mode='';continue;}
-  if(mode==='items'&&/^[•\-\*]/.test(l)){let t=l.replace(/^[•\-\*]\s*/,'');const m=t.match(/^(.*?)\s*[×x]\s*(\d+)\s*=\s*Rp\s*([\d.,]+)\s*$/i),m2=t.match(/^(.*?)\s*=\s*Rp\s*([\d.,]+)\s*$/i);
-   let name,qty=1,sub=0;if(m){name=m[1];qty=parseInt(m[2],10);sub=parseInt(m[3].replace(/[.,]/g,''),10);}else if(m2){name=m2[1];sub=parseInt(m2[2].replace(/[.,]/g,''),10);}else{name=t;}
-   name=name.replace(/^Packaging\s*:\s*/i,'').trim();if(!name||/^\(.*\)$/.test(name))continue;out.items.push({name:name,qty:qty,sub:sub});}}
+  if(mode==='items'&&!/^Hampers set/i.test(l)&&!/^Pesanan\s*:/i.test(l)||(mode==='items'&&/^Pesanan\s*:/i.test(l))){let t=l.replace(/^Pesanan\s*:\s*/i,'').replace(/^(?:[•\-\*]|\d+[.)])\s*/,'');if(/^Isi\b.*:$/i.test(t)||!t)continue;
+   let name,qty=1,sub=0,m;
+   if((m=t.match(/^(.*?)\s*[×x]\s*(\d+)\s*=\s*Rp\.?\s*([\d.,]+)\s*$/i))){name=m[1];qty=parseInt(m[2],10);sub=rpn(m[3]);}
+   else if((m=t.match(/^(.*?)\s*=\s*Rp\.?\s*([\d.,]+)\s*$/i))){name=m[1];sub=rpn(m[2]);}
+   else if((m=t.match(/^(\d+)\s*[×x]?\s+(.+)$/i))){qty=parseInt(m[1],10);name=m[2];}
+   else if((m=t.match(/^(.*?)\s*[×x]\s*(\d+)\s*(?:pcs|buah|pc|set)?\s*$/i))){name=m[1];qty=parseInt(m[2],10);}
+   else if((m=t.match(/^(.*?)\s+(\d+)\s*(?:pcs|buah|pc|set)?\s*$/i))){name=m[1];qty=parseInt(m[2],10);}
+   else name=t;
+   name=name.replace(/^Packaging\s*:\s*/i,'').trim();if(!name||/^\(.*\)$/.test(name))continue;out.items.push({name:name,qty:qty||1,sub:sub});}}
  const norm=s=>String(s).toLowerCase().replace(/\s+/g,' ').trim();
  const toks=x=>norm(x).replace(/[^a-z0-9]+/g,' ').split(' ').filter(Boolean),sim=(x,y)=>{const A1=new Set(toks(x)),B1=new Set(toks(y));if(!A1.size||!B1.size)return 0;let n=0;A1.forEach(t=>{if(B1.has(t))n++;});return n/(A1.size+B1.size-n);};
  const pl=(prods||[]).filter(x=>x.is_active!==false&&String(x.is_active)!=='false');
