@@ -42,6 +42,9 @@ function parseWa(text,prods){const L=String(text||'').replace(/\r/g,'').split('\
   out.unknown.push(it.name);return{product_id:'',name:it.name,description:'',unit:'pcs',qty:qty,unit_price:it.qty?Math.round(it.sub/it.qty):it.sub,cost_price:'',set:false,comps:[],item_id:'',needsPick:true};});
  return out;}
 window.AeneWaParse=parseWa;
+const splitNotes=n=>{n=String(n||'');const m=n.match(/^Desain:\n([\s\S]*?)(?:\n\nCatatan:\n([\s\S]*))?$/);return m?{design:m[1],notes:m[2]||''}:{design:'',notes:n};};
+const joinNotes=(d,n)=>{d=String(d||'').trim();n=String(n||'').trim();return d?'Desain:\n'+d+(n?'\n\nCatatan:\n'+n:''):n;};
+window.AeneNotes={split:splitNotes,join:joinNotes};
 const blankItem=()=>({item_id:'',product_id:'',name:'',description:'',unit:'pcs',qty:1,unit_price:0,cost_price:'',set:false,comps:[]});
 // Pemilih produk dengan kolom cari (katalog banyak): ketik sebagian nama/kategori, semua kata harus cocok. multi=true: sheet tetap terbuka untuk menambah beberapa isi set.
 function pickProduct(prods,onPick,multi){ui.sheet(multi?'Tambah isi set':'Pilih dari katalog',(b,close)=>{
@@ -67,7 +70,7 @@ async function vEdit(el,my){
   customer_id:iv?(iv.customer_id||''):(pre||''),manual:iv&&!iv.customer_id?{cust_name:iv.cust_name,cust_org:iv.cust_org,cust_whatsapp:iv.cust_whatsapp,cust_email:iv.cust_email,cust_address:iv.cust_address}:null,
   items:cur?cur.items.map(i=>({item_id:edit?i.item_id:'',product_id:i.product_id||'',name:i.name,description:i.description||'',unit:i.unit||'pcs',qty:Number(i.qty),unit_price:Number(i.unit_price),cost_price:(i.cost_price===''||i.cost_price==null)?'':Number(i.cost_price),set:A.compsOf(i).length>0,comps:A.compsOf(i).map(c=>({product_id:c.product_id||'',name:c.name||'',qty:Number(c.qty)||1,unit:c.unit||'pcs',unit_price:Number(c.unit_price)||0,cost_price:(c.cost_price===''||c.cost_price==null)?'':Number(c.cost_price)}))})):[blankItem()],
   dt:iv?iv.discount_type:'amount',dv:iv?Number(iv.discount_value):0,tax:iv?Number(iv.tax_rate):Number(setting('tax_default_rate',0)),ship:iv?Number(iv.shipping_fee):0,ex:iv?A.extrasOf(iv).map(e=>({name:e.name,qty:e.qty,unit_price:e.unit_price})):[],xf:0,
-  notes:iv?iv.notes||'':'',terms:iv&&edit?iv.terms||'':String(setting('terms_and_conditions','')),issue:edit?iv.issue_date:ui.today(),due:edit?iv.due_date:'',deadline:cur&&cur.order&&edit?cur.order.deadline_date||'':''};
+  notes:iv?splitNotes(iv.notes).notes:'',design:iv?splitNotes(iv.notes).design:'',terms:iv&&edit?iv.terms||'':String(setting('terms_and_conditions','')),issue:edit?iv.issue_date:ui.today(),due:edit?iv.due_date:'',deadline:cur&&cur.order&&edit?cur.order.deadline_date||'':''};
  if(!edit)st.due=ui.addDays(st.issue,Number(setting('default_due_days',7)));
  let activeC=custs.slice(),manualOK=!!st.manual;
  const wrap=h('div',{class:'editor'}),errBox=h('div');
@@ -76,7 +79,7 @@ async function vEdit(el,my){
  wrap.appendChild(h('h2',{class:'sec'},edit?'Ubah '+iv.invoice_number:(dup?'Duplikat invoice':'Invoice baru')));
  if(edit&&st.paid>0)wrap.appendChild(h('div',{class:'note'},'Sudah ada pembayaran '+rp(st.paid)+'. Total baru tidak boleh lebih kecil dari itu.'));
  // --- pelanggan
- if(!edit&&!dup){const ta=h('textarea',{class:'search',rows:'4',placeholder:'Tempel pesan WA dari pelanggan di sini','aria-label':'Pesan WA pelanggan',id:'f-wa-paste',style:'width:100%'}),msg=h('p',{class:'sub',id:'f-wa-msg'},'');const vr=h('p',{class:'sub',style:'opacity:.6;font-size:11px',id:'f-wa-ver'},'Versi aplikasi: v38');
+ if(!edit&&!dup){const ta=h('textarea',{class:'search',rows:'4',placeholder:'Tempel pesan WA dari pelanggan di sini','aria-label':'Pesan WA pelanggan',id:'f-wa-paste',style:'width:100%'}),msg=h('p',{class:'sub',id:'f-wa-msg'},'');const vr=h('p',{class:'sub',style:'opacity:.6;font-size:11px',id:'f-wa-ver'},'Versi aplikasi: v39');
   const go=h('button',{class:'btn',type:'button',id:'f-wa-go',onclick:async()=>{const r=parseWa(ta.value,prods);if(!r.name&&!r.address&&!r.wa&&!r.items.length){msg.textContent='Format tidak dikenali. Tempel pesan lengkap dari katalog.';return;}
    const added=[],fails=[];if(r.items.some(i=>i.needsPick)){let kat=null;try{kat=A.katsync&&A.katsync.load?await A.katsync.load():null;}catch(e){}
     const nk=x=>String(x||'').toLowerCase().replace(/[×x]/g,'x').replace(/[^a-z0-9]+/g,' ').trim();
@@ -96,7 +99,7 @@ async function vEdit(el,my){
     if(nc){activeC.push(nc);st.customer_id=nc.customer_id;st.manual=null;note=' · pelanggan baru otomatis dibuat';}
     else{st.customer_id='';st.manual={cust_name:r.name,cust_org:'',cust_whatsapp:r.wa,cust_email:'',cust_address:r.address};note=' · GAGAL membuat pelanggan ('+cerr+')';}}
    if(r.items.length){st.items=r.items;drawItems();}
-   const dn=[r.design].concat(extra).filter(Boolean).join('\n');if(dn){st.notes=dn;if(typeof nt!=='undefined'&&nt)nt.value=dn;}
+   if(r.design){st.design=r.design;if(typeof dz!=='undefined'&&dz)dz.value=r.design;}if(extra.length){st.notes=extra.join('\n');if(typeof nt!=='undefined'&&nt)nt.value=st.notes;}
    drawCust();totals();
    msg.textContent='Terisi: '+(r.name||'tanpa nama')+(r.wa?' · WA':' · WA kosong')+(r.address?' · alamat':' · alamat kosong')+' · '+r.items.length+' item'+(ex?' · pelanggan lama dipakai':'')+note+'.'+(added.length?' Otomatis ditambahkan ke produk AeneFlow: '+added.join(', ')+'.':'')+(fails.length?' Gagal menambah produk ('+fails.join('; ')+').':'')+(r.near.length?' Dicocokkan otomatis, cek: '+r.near.join('; ')+'.':'')+(r.unknown.length?' BELUM cocok dengan katalog, pilih manual lewat "Dari katalog": '+(r.sugg.length?r.unknown.map(u=>{const z=r.sugg.find(q=>q.indexOf(u+' (')===0);return z||u;}).join(', '):r.unknown.join(', '))+'.':'')+(extra.length?' Data pesan yang beda dari data pelanggan ditaruh di catatan.':'')+' Periksa lalu simpan sebagai Draft.';}},'Isi otomatis');
   wrap.appendChild(h('div',{class:'card'},h('div',{class:'sub'},'Tempel pesanan dari WA'),ta,h('div',{class:'btnrow'},go),msg,vr));}
@@ -193,12 +196,12 @@ async function vEdit(el,my){
  // --- tanggal & teks
  const isn=h('input',{type:'date',value:st.issue,'aria-label':'Tanggal terbit'}),dl=h('input',{type:'date',value:st.deadline,'aria-label':'Deadline produksi'});
  isn.addEventListener('input',()=>{st.issue=isn.value;st.due=isn.value;});dl.addEventListener('input',()=>{st.deadline=dl.value;});
- const nt=ui.area(st.notes,{'aria-label':'Catatan',maxlength:'1000'}),tm=ui.area(st.terms,{rows:'4','aria-label':'Syarat dan ketentuan',maxlength:'2000'});nt.addEventListener('input',()=>{st.notes=nt.value;});tm.addEventListener('input',()=>{st.terms=tm.value;});
+ const dz=ui.area(st.design,{rows:'5','aria-label':'Desain',id:'f-design',maxlength:'1000',placeholder:'Permintaan desain: nama di produk, warna, foto, dll.'}),nt=ui.area(st.notes,{'aria-label':'Catatan',maxlength:'1000'}),tm=ui.area(st.terms,{rows:'4','aria-label':'Syarat dan ketentuan',maxlength:'2000'});nt.addEventListener('input',()=>{st.notes=nt.value;});dz.addEventListener('input',()=>{st.design=dz.value;});tm.addEventListener('input',()=>{st.terms=tm.value;});
  wrap.appendChild(h('h2',{class:'sec'},'Tanggal'));wrap.appendChild(h('div',{class:'card'},ui.field('Tanggal terbit',isn),ui.field('Deadline produksi (opsional)',dl)));
- wrap.appendChild(h('h2',{class:'sec'},'Catatan & syarat'));wrap.appendChild(h('div',{class:'card'},ui.field('Catatan untuk pelanggan',nt),ui.field('Syarat & ketentuan',tm)));
+ wrap.appendChild(h('h2',{class:'sec'},'Desain'));wrap.appendChild(h('div',{class:'card'},ui.field('Permintaan desain',dz)));wrap.appendChild(h('h2',{class:'sec'},'Catatan & syarat'));wrap.appendChild(h('div',{class:'card'},ui.field('Catatan untuk pelanggan',nt),ui.field('Syarat & ketentuan',tm)));
  // --- simpan
  function payload(){const p={items:st.items.map(i=>({item_id:i.item_id,product_id:i.product_id,name:i.name.trim(),description:i.description,unit:i.set?'set':(i.unit||'pcs'),qty:i.qty,unit_price:i.unit_price,cost_price:i.set?setCostOf(i.comps):i.cost_price,components:i.set?i.comps.map(c=>({product_id:c.product_id,name:c.name.trim(),qty:c.qty,unit:c.unit||'pcs',unit_price:c.unit_price,cost_price:c.cost_price})):undefined})),
-   issue_date:st.issue,due_date:st.issue,discount_type:st.dt,discount_value:st.dv,tax_rate:st.tax,shipping_fee:st.ship,extras:st.ex.map(l=>({name:l.name.trim(),qty:l.qty,unit_price:l.unit_price})),notes:st.notes,terms:st.terms,deadline_date:st.deadline};
+   issue_date:st.issue,due_date:st.issue,discount_type:st.dt,discount_value:st.dv,tax_rate:st.tax,shipping_fee:st.ship,extras:st.ex.map(l=>({name:l.name.trim(),qty:l.qty,unit_price:l.unit_price})),notes:joinNotes(st.design,st.notes),terms:st.terms,deadline_date:st.deadline};
   if(st.customer_id){p.customer_id=st.customer_id;if(st.refreshCust)p.refresh_customer=true;}else if(st.manual)Object.assign(p,st.manual);return p;}
  function check(){if(!st.customer_id&&!st.manual)return'Pilih pelanggan terlebih dahulu.';{const bad=st.items.find(it=>it.needsPick&&!it.product_id);if(bad)return'Item "'+bad.name+'" dari pesan WA belum dipilih dari katalog. Tekan "Dari katalog" pada item itu lalu pilih produknya, supaya masuk laporan penjualan.';}if(!st.issue)return'Tanggal terbit wajib diisi.';
   for(let i=0;i<st.items.length;i++){const it=st.items[i];if(!it.name.trim())return'Nama item '+(i+1)+' wajib diisi.';if(it.set){if(!it.comps.length)return'Set '+(i+1)+' harus punya minimal 1 isi.';for(const c of it.comps){if(!c.name.trim())return'Nama isi pada set '+(i+1)+' wajib diisi.';if(!(c.qty>0))return'Jumlah isi pada set '+(i+1)+' harus lebih dari 0.';}}if(!(it.qty>0))return'Qty item '+(i+1)+' harus lebih dari 0.';}
@@ -260,7 +263,7 @@ function draw(el,v,my){const iv=v.invoice,t=v.totals,owner=S.boot.user.role==='o
    h('div',{class:'sub'},fdate(p.payment_date)+' · '+p.method+(p.reference_no?' · '+p.reference_no:'')),p.notes?h('div',{class:'sub'},p.notes):null,!ok&&p.void_reason?h('div',{class:'sub'},'Alasan: '+p.void_reason):null,
    ok&&iv.state!=='Cancelled'?h('button',{class:'linkbtn',type:'button','data-void':p.payment_id,onclick:async e=>{const btn=e.currentTarget,r=await ui.confirm({title:'Batalkan pembayaran?',message:rp(p.amount)+' ('+p.method+') akan ditandai dibatalkan. Catatan tetap tersimpan.',reason:{label:'Alasan pembatalan (wajib)',required:true},danger:true,okText:'Batalkan Pembayaran',cancelText:'Kembali'});if(!r)return;act(btn,()=>api('payments.void',{payment_id:p.payment_id,reason:r.reason}));}},'Batalkan pembayaran'):null));});
  if(v.order)el.appendChild(orderCard(v,reload,errBox));
- if(iv.notes)el.appendChild(h('div',{class:'card'},h('div',{class:'sub'},'Catatan'),h('div',{class:'pre'},iv.notes)));
+ {const sn=splitNotes(iv.notes);if(sn.design)el.appendChild(h('div',{class:'card',id:'d-design'},h('div',{class:'sub'},'Desain'),h('div',{class:'pre'},sn.design)));if(sn.notes)el.appendChild(h('div',{class:'card'},h('div',{class:'sub'},'Catatan'),h('div',{class:'pre'},sn.notes)));}
  // laba internal
  if(owner&&iv.state!=='Cancelled'){const pr=v.profit;el.appendChild(h('div',{class:'card internal'},h('div',{class:'row'},h('b',null,'Laba internal'),h('span',{class:'pill p-draft'},'Tidak tampil di PDF')),
   pr.revenue_costed>0?h('div',null,h('div',{class:'row'},h('span',null,'Laba kotor'),h('b',{id:'d-profit'},rp(pr.gross_profit))),h('div',{class:'row'},h('span',null,'Margin'),h('b',null,pr.margin_pct===null?'—':pr.margin_pct+'%'))):h('div',{class:'sub'},'Belum ada item dengan harga modal.'),

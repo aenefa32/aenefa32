@@ -171,7 +171,7 @@ async function suratJpeg(v,s,opt){
    let yy=y+10;tx(String(k+1),cNo,yy,9,false,mute);nm.forEach(l=>{tx(l,cDesc,yy,10,true,ink);yy+=13;});ds.forEach(l=>{tx(l,cDesc,yy,9,false,mute);yy+=11;});
    tx(i.qty,cQty,y+10,10,true,ink,true);y+=hh;line(M,y+2,R,ln,.5);y+=6;});
   y+=10;
-  if(String(iv.notes||'').trim()){tx('CATATAN PRODUKSI',M,y+8,8,true,mute);y+=22;wrapC(iv.notes,9.5,false,CW).forEach(l=>{tx(l,M,y,9.5,false,ink);y+=12;});y+=8;}
+  {const sn=window.AeneNotes?window.AeneNotes.split(iv.notes):{design:'',notes:String(iv.notes||'')};[['DESAIN',sn.design],['CATATAN PRODUKSI',sn.notes]].forEach(z=>{if(String(z[1]||'').trim()){tx(z[0],M,y+8,8,true,mute);y+=22;wrapC(z[1],9.5,false,CW).forEach(l=>{tx(l,M,y,9.5,false,ink);y+=12;});y+=8;}});}
   y+=8;
   // deadline & pengiriman
   const sl=wrapC(ship,10.5,true,CW-210-14),bh2=44+sl.length*13;
