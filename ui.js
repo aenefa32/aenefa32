@@ -20,10 +20,12 @@ ui.money=function(val,onChange,p){const e=h('input',Object.assign({type:'text',i
  e.getNum=()=>ui.num(e.value);e.setNum=n=>{show(n);if(onChange)onChange(n);};return e;};
 ui.banner=function(parent,msg){const old=parent.querySelector('.banner.fe');if(old)old.remove();if(!msg)return;const b=h('div',{class:'banner fe',role:'alert'},msg);parent.insertBefore(b,parent.firstChild);try{b.scrollIntoView({block:'nearest'});}catch(e){}};
 ui.sheet=function(title,build,onClose){const prev=document.activeElement,ov=h('div',{class:'ov'}),panel=h('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-label':title,tabindex:'-1'});let closed=false;
+ const vv=window.visualViewport,fit=()=>{if(!vv)return;ov.style.top=Math.round(vv.offsetTop)+'px';ov.style.bottom='auto';ov.style.height=Math.round(vv.height)+'px';ov.style.setProperty('--vvh',Math.round(vv.height)+'px');};// keyboard layar naik: sheet ikut menyusut ke area yang kelihatan, tidak tertutup
  const onKey=e=>{if(e.key==='Escape')close();};
- function close(){if(closed)return;closed=true;ov.remove();document.removeEventListener('keydown',onKey);if(prev&&prev.focus)try{prev.focus();}catch(e){}if(onClose)onClose();}
+ function close(){if(closed)return;closed=true;if(vv){vv.removeEventListener('resize',fit);vv.removeEventListener('scroll',fit);}ov.remove();document.removeEventListener('keydown',onKey);if(prev&&prev.focus)try{prev.focus();}catch(e){}if(onClose)onClose();}
  panel.appendChild(h('div',{class:'row sh'},h('h2',null,title),h('button',{class:'ib',type:'button','aria-label':'Tutup',onclick:close},'×')));
  const body=h('div',{class:'sb'});panel.appendChild(body);ov.appendChild(panel);ov.addEventListener('click',e=>{if(e.target===ov)close();});document.addEventListener('keydown',onKey);document.body.appendChild(ov);
+ if(vv){fit();vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);}
  build(body,close);try{panel.focus();}catch(e){}return{close:close,body:body};};
 // konfirmasi (opsional alasan wajib). Hasil: {reason} atau null bila dibatalkan.
 ui.confirm=function(o){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v);}};

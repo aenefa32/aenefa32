@@ -70,7 +70,7 @@ a.item.lnk{text-decoration:none;cursor:pointer}a.item.lnk:hover{border-color:var
 .kpis.two{grid-template-columns:1fr 1fr}.pre{white-space:pre-wrap;word-break:break-word}.internal{background:var(--tint)}
 .pay.void{opacity:.6}.pay.void b{text-decoration:line-through}.linkbtn[data-void],.linkbtn[data-edit],.linkbtn[data-toggle]{margin-top:0}
 .ov{position:fixed;inset:0;z-index:30;background:rgba(58,47,50,.45);display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--ivory);width:100%;max-width:520px;max-height:92dvh;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));outline:none}
+.sheet{background:var(--ivory);width:100%;max-width:520px;max-height:92dvh;max-height:min(92vh,var(--vvh,92vh));overflow:auto;border-radius:22px 22px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));outline:none}
 .sheet .sh{margin-bottom:8px}.sheet h2{font:700 24px var(--serif);margin:0}.cmsg{margin:0 0 10px}
 .editor,.card,.item,.row>div{min-width:0}.row>*{min-width:0}.big,.item b{overflow-wrap:anywhere}
 @media(min-width:900px){.ov{align-items:center}.sheet{border-radius:22px;max-width:480px}.stick{bottom:0}.grid3{grid-template-columns:1fr 1fr 1.6fr}}
@@ -157,7 +157,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
 
 /* Pemilih produk berpencarian */
 .pickbtn{width:100%;text-align:left;justify-content:flex-start;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.pp-list{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:48vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pp-list{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:48vh;max-height:max(130px,min(48vh,calc(var(--vvh,100vh) - 200px)));overflow-y:auto;-webkit-overflow-scrolling:touch}
 .pp-it{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer}
 .pp-it.pp-done{border-color:var(--deep);background:var(--blush)}.pp-n{font-weight:600}.pp-empty{padding:12px;text-align:center}
 /* Cegah layar melebar di iPhone (WebKit): grid tidak boleh melebar mengikuti isi, input tanggal tidak melampaui kartu */

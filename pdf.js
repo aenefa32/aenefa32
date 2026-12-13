@@ -60,11 +60,12 @@ page.drawLine({start:{x:M,y:y},end:{x:R,y:y},thickness:.8,color:ln});y-=20;
  const head=()=>{page.drawRectangle({x:M,y:y-17,width:CW,height:22,color:blush});tx('NO',cNo,y-9,8,B,mute);tx('ITEM',cDesc,y-9,8,B,mute);tx('QTY',cQty,y-9,8,B,mute,true);tx('HARGA',cPrice,y-9,8,B,mute,true);tx('JUMLAH',cAmt,y-9,8,B,mute,true);y-=28;};
  head();
  const qf=n=>String(Math.round(Number(n)*1000)/1000).replace('.',',');
+ const discTxt=i=>Number(i.disc_unit)>0?'Diskon '+money(i.disc_unit)+'/'+(i.unit||'satuan')+' (hemat '+money(Math.round(i.qty*i.disc_unit))+')':'';// diskon per item: harga normal di kolom HARGA, jumlah sudah dipotong
  const isiTxt=i=>{const c=A.compsOf(i);return c.length?'Isi: '+c.map(x=>x.name+' x'+qf(x.qty)).join(', '):'';};// isi set, tanpa harga/modal
- v.items.forEach((i,k)=>{const nm=wrap(B,9.5,i.name,dW),dd=[i.description||'',isiTxt(i)].filter(Boolean).join(' | '),ds=dd?wrap(F,8.5,dd,dW):[],hh=nm.length*12+ds.length*11+10;
+ v.items.forEach((i,k)=>{const nm=wrap(B,9.5,i.name,dW),dd=[i.description||'',isiTxt(i),discTxt(i)].filter(Boolean).join(' | '),ds=dd?wrap(F,8.5,dd,dW):[],hh=nm.length*12+ds.length*11+10;
   if(need(hh+8))head();
   let yy=y;tx(String(k+1),cNo,yy,9,F,mute);nm.forEach(l=>{tx(l,cDesc,yy,9.5,B,ink);yy-=12;});ds.forEach(l=>{tx(l,cDesc,yy,8.5,F,mute);yy-=11;});
-  tx(String(i.qty)+' '+(i.unit||''),cQty+30,y,9,F,ink,true);tx(money(i.unit_price),cPrice,y,9,F,ink,true);tx(money(Math.round(i.qty*i.unit_price)),cAmt,y,9.5,B,ink,true);
+  tx(String(i.qty)+' '+(i.unit||''),cQty+30,y,9,F,ink,true);tx(money(Number(i.unit_price)+(Number(i.disc_unit)||0)),cPrice,y,9,F,ink,true);tx(money(Math.round(i.qty*i.unit_price)),cAmt,y,9.5,B,ink,true);
   y-=hh;page.drawLine({start:{x:M,y:y+4},end:{x:R,y:y+4},thickness:.4,color:ln});y-=6;});
  // total
  const rows=[['Subtotal',money(t.subtotal)]];
