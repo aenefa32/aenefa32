@@ -278,20 +278,26 @@ const exTot=l=>Math.round(l.qty*l.unit_price)||0;
 const ordVer=o=>String(o.updated_at||o.created_at||'');
 const ORD_ST=['New Order','In Production','Ready to Ship','Shipped'];
 function orderCard(v,reload,errBox){const iv=v.invoice,o=v.order,can=iv.state==='Issued',card=h('div',{class:'card ordc',id:'ord-card'});
+ const dsOf=()=>{const t=String(o.production_notes||''),i=t.indexOf('|');return{st:i<0?'':t.slice(0,i),dt:i<0?'':t.slice(i+1)};};let paintDes=null,paintStg=null;
  const ship=(v.shipments||[]).find(x=>x.status!=='Voided');
  card.appendChild(h('div',{class:'row'},h('div',{class:'sub'},'Status pesanan'),A.ostPill(o.fulfillment_status,v.payment_status,'d-order')));
  const dl=h('div',{class:'row',style:'margin-top:6px'},h('span',{class:'sub',id:'d-deadline'},'Deadline: '+(o.deadline_date?fdate(o.deadline_date):'belum diatur')),can?h('button',{class:'linkbtn',type:'button',id:'o-dl',onclick:()=>dlForm(v,reload)},o.deadline_date?'Ubah':'Atur'):null);card.appendChild(dl);
  if(ship)card.appendChild(h('div',{class:'row'},h('span',{class:'sub',id:'d-shipdate'},'Dikirim: '+fdate(ship.ship_date)),can?h('button',{class:'linkbtn',type:'button',id:'o-sd',onclick:()=>shipForm({invoice_id:iv.invoice_id,ver:ordVer(o),ship_date:ship.ship_date},reload)},'Ubah'):null));
  if(can){card.appendChild(h('div',{class:'chips ordchips',role:'group','aria-label':'Ubah status pesanan'},...ORD_ST.map(st=>h('button',{class:'chip '+A.OST[st][1],type:'button','data-st':st,'aria-pressed':String(o.fulfillment_status===st),onclick:e=>{const box=e.currentTarget.parentNode,prev=o.fulfillment_status,mark=x=>box.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.st===x)));
-   setStatus({invoice_id:iv.invoice_id,get ver(){return ordVer(o);},cur:prev,balance:v.balance,afterDone:true,opt:x=>{o.fulfillment_status=x;mark(x);},ok:(n,r)=>{if(r&&r.order)Object.assign(o,r.order);},undo:()=>{o.fulfillment_status=prev;mark(prev);}},st,reload,m=>ui.banner(errBox,m));}},A.OST[st][0]))));
+   setStatus({invoice_id:iv.invoice_id,get ver(){return ordVer(o);},cur:prev,designState:dsOf,stageState:()=>({stage:o.prod_stage||''}),label:iv.invoice_number+' · '+(iv.cust_name||''),balance:v.balance,afterDone:true,opt:x=>{o.fulfillment_status=x;mark(x);if(paintStg)paintStg();},ok:(n,r)=>{if(r&&r.order)Object.assign(o,r.order);if(paintDes)paintDes();if(paintStg)paintStg();},undo:()=>{o.fulfillment_status=prev;mark(prev);if(paintStg)paintStg();}},st,reload,m=>ui.banner(errBox,m));}},A.OST[st][0]))));
   card.appendChild(h('div',{class:'sub'},'Status bisa dimajukan atau dikembalikan bila salah ketuk. Selesai otomatis saat pesanan Dikirim dan invoice sudah lunas.'));}
  else card.appendChild(h('div',{class:'sub'},'Status tidak bisa diubah karena invoice belum terbit atau sudah dibatalkan.'));
+ if(can){// Tahap produksi (tampil saat Dalam Produksi)
+  const sl=h('div',{class:'sub',id:'d-stage-st',style:'margin-top:10px'},''),sc=h('div',{class:'chips',role:'group','aria-label':'Tahap produksi',id:'d-stage-chips',style:'flex-wrap:wrap;overflow:visible'}),sw=h('div',{id:'d-stage',hidden:true},sl,sc);
+  paintStg=()=>{sw.hidden=o.fulfillment_status!=='In Production';sl.textContent='Tahap produksi: '+(STG_LB[o.prod_stage]||'belum dipilih');sc.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.stg===(o.prod_stage||''))));};
+  STAGES.forEach(x=>sc.appendChild(h('button',{class:'chip',type:'button','data-stg':x[0],onclick:async()=>{if((o.prod_stage||'')===x[0])return;try{const r=await api('orders.update',Object.assign({invoice_id:iv.invoice_id,ver:ordVer(o)},stageBody(x[0],{designState:dsOf})));if(r&&r.order)Object.assign(o,r.order);paintStg();if(paintDes)paintDes();A.toast('Tahap: '+x[1]);try{delete S.cache.inv;}catch(e){}}catch(e){ui.banner(errBox,/Tidak ada perubahan/.test(e.message)?'Tahap produksi tidak berubah. Pastikan backend (Kode.gs) sudah diperbarui.':e.message);}}},x[1])));
+  card.appendChild(sw);paintStg();}
  if(can){// ACC desain: belum diajukan -> menunggu ACC / revisi -> ACC (tanggal ACC tersimpan)
-  const DES=[['','Belum diajukan'],['Waiting','Menunggu ACC'],['Revision','Revisi'],['Approved','ACC \u2713']],dsOf=()=>{const t=String(o.production_notes||''),i=t.indexOf('|');return{st:i<0?'':t.slice(0,i),dt:i<0?'':t.slice(i+1)};};
+  const DES=[['','Belum diajukan'],['Waiting','Menunggu ACC'],['Revision','Revisi'],['Approved','ACC \u2713']];
   const line=h('div',{class:'sub',id:'d-design-st',style:'margin-top:10px'},''),chips=h('div',{class:'chips',role:'group','aria-label':'Status ACC desain',id:'d-design-chips',style:'flex-wrap:wrap;overflow:visible'});
   const paint=()=>{const c=dsOf();line.textContent='Desain: '+(DES.find(x=>x[0]===c.st)||DES[0])[1]+(c.st==='Approved'&&c.dt?' ('+fdate(c.dt)+')':'');chips.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ds===c.st)));};
   DES.forEach(d=>chips.appendChild(h('button',{class:'chip',type:'button','data-ds':d[0],onclick:async()=>{if(dsOf().st===d[0])return;try{const r=await api('orders.update',{invoice_id:iv.invoice_id,ver:ordVer(o),design_status:d[0]});if(r&&r.order)Object.assign(o,r.order);paint();A.toast('Desain: '+d[1]);try{delete S.cache.inv;}catch(e){}}catch(e){ui.banner(errBox,/Tidak ada perubahan/.test(e.message)?'Status desain tidak berubah. Pastikan backend (Api.gs) sudah diperbarui untuk fitur ACC desain.':e.message);}}},d[1])));
-  card.appendChild(line);card.appendChild(chips);paint();}
+  card.appendChild(line);card.appendChild(chips);paint();paintDes=paint;}
  return card;}
 function dlForm(v,reload){const iv=v.invoice,o=v.order;ui.sheet('Deadline pesanan',(b,close)=>{const dt=h('input',{type:'date',value:o.deadline_date||'','aria-label':'Deadline',id:'o-dlin'});b.appendChild(ui.field('Deadline selesai',dt));
  const go=h('button',{class:'btn pri',type:'button',id:'o-dlsave'},'Simpan');go.addEventListener('click',()=>ui.run(go,async()=>{await api('orders.update',{invoice_id:iv.invoice_id,ver:ordVer(o),deadline_date:dt.value});close();A.toast('Deadline disimpan');await reload();},m=>ui.banner(b,m)));
@@ -299,10 +305,17 @@ function dlForm(v,reload){const iv=v.invoice,o=v.order;ui.sheet('Deadline pesana
 // Antrean per invoice: ketukan beruntun langsung tampil di layar, server menyusul berurutan (versi data selalu terbaru).
 const QU={},QN={};
 function enqueue(id,fn){QN[id]=(QN[id]||0)+1;const q=(QU[id]||Promise.resolve()).then(fn,fn);QU[id]=q.catch(()=>{});QU[id].then(()=>{QN[id]--;});return q;}
+// Mulai produksi: pilih tahap awal (Konsep desain, ACC desain, Naik cetak, Jahit). Tahap ACC desain dan sesudahnya otomatis menandai desain ACC. Semua tersimpan dalam satu permintaan ke server.
+const STAGES=[['Concept','Konsep desain','Desain masih dikerjakan / dikonsep'],['DesignAcc','ACC desain','Desain disetujui pelanggan (desain ditandai ACC hari ini)'],['Print','Naik cetak','Masuk cetak / sablon / bordir (desain ditandai ACC)'],['Sew','Jahit','Masuk penjahitan (desain ditandai ACC)']],STG_LB={};STAGES.forEach(x=>{STG_LB[x[0]]=x[1];});A.STG_LB=STG_LB;A.STAGES=STAGES;
+const stageBody=(pick,info)=>{const o={prod_stage:pick};if(pick!=='Concept'&&pick!==''&&info.designState&&(info.designState()||{st:''}).st!=='Approved')o.design_status='Approved';return o;};
+function askStage(info,go){ui.sheet('Mulai produksi',(b,close)=>{b.appendChild(h('p',{class:'cmsg'},(info.label?info.label+'\n':'')+'Mulai dari tahap mana?'));
+ STAGES.forEach((x,k)=>b.appendChild(h('button',{type:'button',class:'opt'+(k===1?' rec':''),id:'ps-'+x[0].toLowerCase(),'data-pick':x[0],onclick:()=>{close();go(x[0]);}},h('b',null,(k+1)+'. '+x[1]),h('span',null,x[2]))));
+ b.appendChild(h('button',{class:'btn',type:'button',id:'ps-cancel',style:'width:100%',onclick:close},'Batal'));});}
 async function setStatus(info,st,done,fail){if(info.cur===st)return;
+ if(st==='In Production'&&info.stageState&&info.stagePick===undefined&&!(info.stageState()||{}).stage){askStage(info,pick=>{const i2=Object.create(info);i2.stagePick=pick;setStatus(i2,st,done,fail);});return;}
  if(st==='Shipped'){shipForm(Object.assign({fromStatus:true},info),done,fail);return;}
  if(info.opt)info.opt(st);// tampilan berubah seketika
- await enqueue(info.invoice_id,async()=>{try{const r=await api('orders.update',{invoice_id:info.invoice_id,ver:info.ver,status:st});if(info.ok)info.ok(r&&r.order?ordVer(r.order):null,r);A.toast('Status: '+((A.OST[st]||[st])[0]).replace(/^\u2713 /,''));
+ await enqueue(info.invoice_id,async()=>{try{const body={invoice_id:info.invoice_id,ver:info.ver,status:st};if(info.stagePick!==undefined)Object.assign(body,stageBody(info.stagePick,info));const r=await api('orders.update',body);if(info.ok)info.ok(r&&r.order?ordVer(r.order):null,r);A.toast('Status: '+((A.OST[st]||[st])[0]).replace(/^\u2713 /,''));
    if((!info.opt||info.afterDone)&&QN[info.invoice_id]<=1&&done)await done();}
   catch(e){if(info.undo)info.undo();if(fail)fail(e.message);else A.toast(e.message);}});}
 function shipForm(info,reload,fail){ui.sheet('Tanggal kirim',(b,close)=>{const dt=h('input',{type:'date',value:info.ship_date||ui.today(),'aria-label':'Tanggal kirim',id:'o-sdin'});b.appendChild(ui.field('Tanggal kirim',dt));
