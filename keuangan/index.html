@@ -527,7 +527,9 @@ $('addForm').onsubmit = async e => {
 /* ---------- setup ---------- */
 $('setupForm').onsubmit = e => {
   e.preventDefault();
-  cfg = {url: $('sUrl').value.trim(), tok: $('sTok').value.trim()};
+  const u = $('sUrl').value.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(u)) { toast('Link harus berawalan script.google.com/macros/s/ dan berakhiran /exec. Ambil dari Deploy → Manage deployments.'); return; }
+  cfg = {url: u, tok: $('sTok').value.trim()};
   store.set('ku_cfg', cfg); $('sTok').value=''; closeSheets(); load(true);
 };
 
