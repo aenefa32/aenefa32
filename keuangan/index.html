@@ -80,6 +80,8 @@ main{padding:0 16px}
 .link{display:block;width:100%;text-align:center;padding:12px;font-size:14px;color:var(--warn);font-weight:500}
 .empty{color:var(--mute);font-size:14px;padding:8px 0}
 .note{font-size:12.5px;color:var(--mute);margin-top:8px;line-height:1.45}
+.back{font-size:15px;color:var(--warn);font-weight:500;padding:4px 6px 12px}
+.sub2{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
 </style>
 
 <div id="app">
@@ -209,8 +211,9 @@ const store = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSO
 let cfg = store.get('ku_cfg', null);
 let D = null;               // data mentah dari sheet
 let TX = [];                // transaksi siap pakai
+const VIEWS = ['beranda','pengeluaran','rekening','bisnis','rekap-pribadi','rekap-bisnis'];
 let view = (location.hash.slice(1) || 'beranda');
-if (!['beranda','pengeluaran','rekening','bisnis'].includes(view)) view = 'beranda';
+if (!VIEWS.includes(view)) view = 'beranda';
 const now = new Date();
 let per = store.get('ku_per', now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0'));
 
@@ -332,8 +335,8 @@ function vBeranda(c){
     <div class="hero">${rp(T)}</div>
     <div class="stk"><i style="width:${w(c.pri)};background:var(--pri)"></i><i style="width:${w(c.biz)};background:var(--biz)"></i><i style="width:${w(c.unk)};background:var(--unk)"></i></div>
     <div class="leg">
-      <button class="row" data-list="pb" data-k="Pribadi"><span class="sq" style="background:var(--pri)"></span>Pribadi<b>${rp(c.pri)}</b></button>
-      <button class="row" data-list="pb" data-k="Bisnis"><span class="sq" style="background:var(--biz)"></span>Bisnis<b>${rp(c.biz)}</b></button>
+      <button class="row" data-go="rekap-pribadi"><span class="sq" style="background:var(--pri)"></span>Pribadi<b>${rp(c.pri)} ›</b></button>
+      <button class="row" data-go="rekap-bisnis"><span class="sq" style="background:var(--biz)"></span>Bisnis<b>${rp(c.biz)} ›</b></button>
       <button class="row" data-list="belum"><span class="sq" style="background:#fff"></span>Belum jelas ${c.unkN?`<span class="pill">${c.unkN} · sortir</span>`:''}<b>${rp(c.unk)}</b></button>
     </div>
   </div>
@@ -381,13 +384,50 @@ function vBisnis(c){
     <p class="note">Belanja bahan, packaging dan ongkir sudah termasuk di Modal per order.</p></div>`;
 }
 
+function prevPer(){
+  if (per.length===4) return String(+per-1);
+  let y=+per.slice(0,4), m=+per.slice(5)-1; if (m===0){ m=12; y--; }
+  return y+'-'+String(m).padStart(2,'0');
+}
+function vRekap(c, pb){
+  const isP = pb==='Pribadi', col = isP ? 'var(--pri)' : 'var(--biz)';
+  const tx = TX.filter(t => inPer(t) && !t.internal && !t.belum && t.pb===pb && t.keluar);
+  const total = tx.reduce((a,t)=>a+t.keluar,0);
+  const pp = prevPer();
+  const prev = TX.filter(t => (pp.length===4 ? t.y===pp : t.ym===pp) && !t.internal && !t.belum && t.pb===pb && t.keluar).reduce((a,t)=>a+t.keluar,0);
+  const g = {};
+  tx.forEach(t => { const k=t.sub||'Tanpa subkategori'; (g[k] ||= {v:0,n:0}); g[k].v+=t.keluar; g[k].n++; });
+  const rows = Object.entries(g).sort((a,b)=>b[1].v-a[1].v);
+  const top = rows.length ? rows[0][1].v : 1;
+  const diff = prev ? (total-prev)/prev*100 : null;
+  const prevName = pp.length===4 ? 'tahun lalu' : BLN[+pp.slice(5)-1];
+  const cmp = diff===null ? '' : `<p class="note" style="margin-top:10px">${diff>=0?'Naik':'Turun'} ${Math.abs(diff).toFixed(0)}% dari ${esc(prevName)} (${rp(prev)})</p>`;
+  const big = tx.slice().sort((a,b)=>b.keluar-a.keluar).slice(0,5);
+  return `
+  <button class="back" data-go="beranda">‹ Beranda</button>
+  <div class="card heroc" style="${isP?'':'background:#E6D2C8;border-color:#E6D2C8'}">
+    <div class="lbl">Pengeluaran ${pb.toLowerCase()} · ${esc(perName())}</div>
+    <div class="hero">${rp(total)}</div>
+    <div class="lbl">${tx.length} transaksi · ${rows.length} kategori</div>
+    ${cmp}
+  </div>
+  <div class="card"><div class="t">Rekap per kategori</div>
+    ${rows.length ? '<div class="bars">' + rows.map(([k,o]) => `<button class="it" data-list="${isP?'priSub':'bizSub'}" data-k="${esc(k)}">
+      <div class="top"><span>${esc(k)}</span><b>${rp(o.v)}</b></div>
+      <div class="bar"><i style="width:${Math.max(2,o.v/top*100).toFixed(1)}%;background:${col}"></i></div>
+      <div class="sub2"><span>${o.n} transaksi</span><span>${total?(o.v/total*100).toFixed(0):0}%</span></div></button>`).join('') + '</div>'
+      : '<div class="empty">Belum ada pengeluaran '+pb.toLowerCase()+' di periode ini.</div>'}
+  </div>
+  ${big.length ? `<div class="card"><div class="t">Transaksi terbesar</div>${big.map(txRow).join('')}</div>` : ''}`;
+}
+
 function render(){
   if (!D) return;
   months();
   $('title').textContent = per.length===4 ? 'Tahun ' + per : BLN[+per.slice(5)-1] + ' ' + per.slice(0,4);
   const c = calc();
-  $('view').innerHTML = ({beranda:vBeranda,pengeluaran:vPengeluaran,rekening:vRekening,bisnis:vBisnis})[view](c);
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===view));
+  $('view').innerHTML = view.startsWith('rekap-') ? vRekap(c, view==='rekap-pribadi'?'Pribadi':'Bisnis') : ({beranda:vBeranda,pengeluaran:vPengeluaran,rekening:vRekening,bisnis:vBisnis})[view](c);
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===view || (view.startsWith('rekap-') && b.dataset.v==='beranda')));
 }
 
 /* ---------- daftar & edit ---------- */
@@ -554,7 +594,7 @@ document.addEventListener('click', e => {
   const v = e.target.closest('#nav [data-v]'); if (v) { location.hash = v.dataset.v; return; }
   if (e.target.closest('[data-close]') || e.target.id==='close' || e.target.id==='dim') { if ($('setup').classList.contains('open') && !cfg) return; closeSheets(); }
 });
-addEventListener('hashchange', () => { const h=location.hash.slice(1); if (['beranda','pengeluaran','rekening','bisnis'].includes(h)) { view=h; render(); scrollTo(0,0); } });
+addEventListener('hashchange', () => { const h=location.hash.slice(1)||'beranda'; if (VIEWS.includes(h)) { closeSheets(); view=h; render(); scrollTo(0,0); } });
 $('sync').onclick = () => load(true);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState==='visible' && D && Date.now()-new Date(D.at) > 5*60e3) load(true); });
 
