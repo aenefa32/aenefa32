@@ -11,10 +11,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/jost-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bodoni-500.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:Jost;font-weight:400;font-display:swap;src:url(fonts/jost-400.woff2) format("woff2")}
+@font-face{font-family:Jost;font-weight:500;font-display:swap;src:url(fonts/jost-500.woff2) format("woff2")}
+@font-face{font-family:Jost;font-weight:600;font-display:swap;src:url(fonts/jost-600.woff2) format("woff2")}
+@font-face{font-family:"Bodoni Moda";font-weight:500;font-display:swap;src:url(fonts/bodoni-500.woff2) format("woff2")}
 :root{--bg:#F6E4E3;--card:#fff;--ink:#4A3631;--mute:#9C857C;--line:#F0DCDA;--rose:#EBC7C4;--blush:#F3E1E1;--sand:#DDC3B5;--pri:#D18A86;--biz:#B8978A;--unk:#FBF3F2;--soft:#F8EDEC;--warn:#B0726C;--safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg)}
