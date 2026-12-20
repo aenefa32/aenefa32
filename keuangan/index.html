@@ -176,6 +176,7 @@ main{padding:0 16px}
       <div><div class="sl">Kategori</div><select class="inp" id="fKat"></select></div>
       <div><div class="sl">Subkategori</div><select class="inp" id="fSub"></select></div>
     </div>
+    <input class="inp" id="fSubNew" placeholder="Tulis subkategori baru" style="margin-top:10px;display:none">
     <div class="btns"><button type="button" class="btn" data-close>Batal</button><button class="btn main" id="fSave">Simpan</button></div>
   </form>
 </section>
@@ -477,13 +478,19 @@ async function saveEdit(sim){
     const okRows = new Set(j.hasil.filter(h=>h.ok).map(h=>h.row));
     targets.forEach(x => { if (okRows.has(x.row)) { Object.assign(x,{pb,kat:ed.kat,sub,st:status,internal:ed.kat==='Transfer internal'}); x.belum = status!=='OK'; } });
     D.tx.forEach(r => { if (okRows.has(r[0])) { r[6]=pb; r[7]=ed.kat; r[8]=sub; r[10]=status; } });
+    addSubLocal(sub, pb);
     store.set('ku_data', D);
     const fail = targets.length - okRows.size;
-    toast(fail ? `${okRows.size} tersimpan, ${fail} gagal karena sheet berubah. Muat ulang dulu.` : `${okRows.size} transaksi tersimpan`);
+    if (!fail && j.subBaru) toast(`Tersimpan. "${sub}" masuk daftar subkategori`); else toast(fail ? `${okRows.size} tersimpan, ${fail} gagal karena sheet berubah. Muat ulang dulu.` : `${okRows.size} transaksi tersimpan`);
     render();
     if (listState) { listState.items = listState.items.filter(x => listState.kind!=='belum' || x.belum); listState.items.length ? drawList('') : closeSheets(); }
     else closeSheets();
   } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Simpan'; }
+}
+
+function addSubLocal(sub, pb){
+  if (!sub || !pb || !D) return;
+  if (!D.sub.some(x => String(x[0]).toLowerCase() === sub.toLowerCase())) { D.sub.push([sub, pb]); store.set('ku_data', D); }
 }
 
 /* ---------- sheet umum ---------- */
@@ -500,14 +507,15 @@ function fillAdd(){
   const kats = masuk ? ['Nafkah suami','Kupon SBN','Dividen saham','Omzet customer','Lainnya'] : ['Pengeluaran','Transfer internal','Lainnya'];
   const k = $('fKat'); const kv = k.value; k.innerHTML = kats.map(x=>`<option>${esc(x)}</option>`).join(''); if (kats.includes(kv)) k.value = kv;
   const subs = D ? D.sub.filter(s=>s[1]===pb).map(s=>s[0]) : [];
-  const s = $('fSub'); const sv = s.value; s.innerHTML = '<option value="">—</option>' + subs.map(x=>`<option>${esc(x)}</option>`).join(''); if (subs.includes(sv)) s.value = sv;
+  const s = $('fSub'); const sv = s.value; s.innerHTML = '<option value="">—</option>' + subs.map(x=>`<option>${esc(x)}</option>`).join('') + '<option value="__baru">+ Tulis baru…</option>'; if (subs.includes(sv) || sv==='__baru') s.value = sv;
   s.disabled = k.value !== 'Pengeluaran';
+  $('fSubNew').style.display = (!s.disabled && s.value==='__baru') ? 'block' : 'none';
 }
 function segBind(segId, inputId, attr){
   $(segId).onclick = e => { const b=e.target.closest('['+attr+']'); if(!b) return; $(inputId).value = b.getAttribute(attr); $(segId).querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b)); fillAdd(); };
 }
 segBind('fJenisSeg','fJenis','data-j'); segBind('fPbSeg','fPb','data-p');
-$('fKat').onchange = fillAdd;
+$('fKat').onchange = fillAdd; $('fSub').onchange = () => { fillAdd(); if ($('fSub').value==='__baru') $('fSubNew').focus(); };
 $('fNom').oninput = e => { const d = e.target.value.replace(/\D/g,''); e.target.value = d ? 'Rp' + (+d).toLocaleString('id-ID') : ''; };
 $('fab').onclick = () => {
   if (!D) return toast('Data belum termuat');
@@ -520,9 +528,9 @@ $('addForm').onsubmit = async e => {
   const masuk = $('fJenis').value==='masuk';
   let kat = $('fKat').value, pb = $('fPb').value;
   if (kat==='Omzet customer') pb='Bisnis'; if (INC.includes(kat)) pb='Pribadi';
-  const tx = {date:$('fTgl').value, rek:$('fRek').value, ket:$('fKet').value.trim(), masuk: masuk?nom:'', keluar: masuk?'':nom, pb, kat, sub: kat==='Pengeluaran' ? $('fSub').value : ''};
+  const tx = {date:$('fTgl').value, rek:$('fRek').value, ket:$('fKet').value.trim(), masuk: masuk?nom:'', keluar: masuk?'':nom, pb, kat, sub: kat==='Pengeluaran' ? ($('fSub').value==='__baru' ? $('fSubNew').value.trim() : $('fSub').value) : ''};
   const b = $('fSave'); b.disabled = true; b.textContent = 'Menyimpan…';
-  try { await post({action:'append', tx}); toast('Tersimpan di sheet'); $('addForm').reset(); $('fJenis').value='keluar'; $('fPb').value='Pribadi'; document.querySelectorAll('#fJenisSeg button,#fPbSeg button').forEach((x,i)=>x.classList.toggle('on', i%2===0)); closeSheets(); load(true); }
+  try { const j = await post({action:'append', tx}); addSubLocal(tx.sub, tx.pb); toast(j.subBaru ? 'Tersimpan. "' + tx.sub + '" masuk daftar subkategori' : 'Tersimpan di sheet'); $('fSubNew').value=''; $('fSubNew').style.display='none'; $('addForm').reset(); $('fJenis').value='keluar'; $('fPb').value='Pribadi'; document.querySelectorAll('#fJenisSeg button,#fPbSeg button').forEach((x,i)=>x.classList.toggle('on', i%2===0)); closeSheets(); load(true); }
   catch (err) { toast(err.message); }
   b.disabled = false; b.textContent = 'Simpan';
 };
