@@ -519,6 +519,7 @@ async function saveEdit(sim){
     targets.forEach(x => { if (okRows.has(x.row)) { Object.assign(x,{pb,kat:ed.kat,sub,st:status,internal:ed.kat==='Transfer internal'}); x.belum = status!=='OK'; } });
     D.tx.forEach(r => { if (okRows.has(r[0])) { r[6]=pb; r[7]=ed.kat; r[8]=sub; r[10]=status; } });
     addSubLocal(sub, pb);
+    setTimeout(() => load(true), 1500);
     store.set('ku_data', D);
     const fail = targets.length - okRows.size;
     if (!fail && j.subBaru) toast(`Tersimpan. "${sub}" masuk daftar subkategori`); else toast(fail ? `${okRows.size} tersimpan, ${fail} gagal karena sheet berubah. Muat ulang dulu.` : `${okRows.size} transaksi tersimpan`);
@@ -601,7 +602,17 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const cached = store.get('ku_data', null);
 if (cached) { prep(cached); render(); setSync(cached.at, false); }
 load(false);
-if ('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+if ('serviceWorker' in navigator && location.protocol==='https:') {
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(()=>{});
+  // versi baru aplikasi langsung dipakai (muat ulang sekali), kecuali sedang mengisi sesuatu
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtrl || reloaded) return; reloaded = true;
+    const busy = document.querySelector('.sheet.open');
+    if (busy) toast('Versi baru siap. Tutup lalu buka lagi Overflow.'); else location.reload();
+  });
+}
+var reloaded = false;
 window.__ku = {prep, render};
 }
 </script>
