@@ -226,8 +226,9 @@ function prep(d){
   D = d;
   TX = d.tx.map(r => {
     const [row,tgl,rek,ket,masuk,keluar,pb,kat,sub,inv,st] = r;
-    const belum = st === 'Perlu konfirmasi' || (!pb && kat !== 'Transfer internal');
-    return {row,tgl,ym:tgl.slice(0,7),y:tgl.slice(0,4),rek:String(rek||''),ket:String(ket||''),masuk:+masuk||0,keluar:+keluar||0,pb:String(pb||''),kat:String(kat||''),sub:String(sub||''),inv,st,belum,internal:kat==='Transfer internal',key:keyOf(ket)};
+    const excl = kat === 'Dikecualikan' || st === 'Dikecualikan';
+    const belum = !excl && (st === 'Perlu konfirmasi' || (!pb && kat !== 'Transfer internal'));
+    return {row,tgl,ym:tgl.slice(0,7),y:tgl.slice(0,4),rek:String(rek||''),ket:String(ket||''),masuk:+masuk||0,keluar:+keluar||0,pb:String(pb||''),kat:String(kat||''),sub:String(sub||''),inv,st,belum,excl,internal:kat==='Transfer internal'||excl,key:keyOf(ket)};
   }).sort((a,b)=> a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.row - a.row);
 }
 function keyOf(s){
@@ -433,7 +434,7 @@ function render(){
 /* ---------- daftar & edit ---------- */
 function fmtTgl(s){ if(!s) return ''; const [y,m,d]=s.split('-'); return +d + ' ' + BLS[+m-1] + (y!=now.getFullYear()?' '+y:''); }
 function txRow(t){
-  const tag = t.belum ? '<span class="tag tw">Belum jelas</span>' : t.internal ? '<span class="tag tb">Antar-rekening</span>' : t.pb==='Pribadi' ? '<span class="tag tp">Pribadi</span>' : t.pb==='Bisnis' ? '<span class="tag tb">Bisnis</span>' : '';
+  const tag = t.excl ? '<span class="tag tb">Dikecualikan</span>' : t.belum ? '<span class="tag tw">Belum jelas</span>' : t.internal ? '<span class="tag tb">Antar-rekening</span>' : t.pb==='Pribadi' ? '<span class="tag tp">Pribadi</span>' : t.pb==='Bisnis' ? '<span class="tag tb">Bisnis</span>' : '';
   const a = t.masuk ? `<div class="amt in">+${rp(t.masuk).replace('Rp','')}` : `<div class="amt">−${rp(t.keluar).replace('Rp','')}`;
   return `<button class="tx" data-row="${t.row}"><div class="mid"><b>${esc(clean(t.ket))}</b><span>${esc(fmtTgl(t.tgl))} · ${esc(t.rek)} ${tag}</span></div>${a}${t.sub&&!t.belum?`<small>${esc(t.sub)}</small>`:''}</div></button>`;
 }
@@ -477,12 +478,12 @@ function openEdit(row){
 }
 function drawEdit(){
   const t = ed.t, masuk = !!t.masuk;
-  const kats = masuk ? ['Nafkah suami','Kupon SBN','Dividen saham','Omzet customer','Transfer internal','Lainnya'] : ['Pengeluaran','Transfer internal','Lainnya'];
+  const kats = masuk ? ['Nafkah suami','Kupon SBN','Dividen saham','Omzet customer','Transfer internal','Dikecualikan','Lainnya'] : ['Pengeluaran','Transfer internal','Dikecualikan','Lainnya'];
   const subs = D.sub.filter(s => !ed.pb || s[1]===ed.pb).map(s=>s[0]);
   if (ed.sub && !subs.includes(ed.sub)) subs.push(ed.sub);
   const sim = TX.filter(x => x.row!==t.row && x.belum && x.key && x.key===t.key && !!x.masuk===masuk);
   const needSub = ed.kat==='Pengeluaran';
-  const needPb = !['Transfer internal','Omzet customer'].includes(ed.kat) && !INC.includes(ed.kat);
+  const needPb = !['Transfer internal','Omzet customer','Dikecualikan'].includes(ed.kat) && !INC.includes(ed.kat);
   $('shBody').innerHTML = `
     <div class="big2 ${masuk?'':''}">${masuk?'+':'−'}${rp(masuk?t.masuk:t.keluar)}</div>
     <div class="desc">${esc(t.ket)}</div>
@@ -508,15 +509,16 @@ async function saveEdit(sim){
   if (ed.kat==='Omzet customer') pb='Bisnis';
   if (INC.includes(ed.kat)) pb='Pribadi';
   if (ed.kat==='Transfer internal') pb = pb || '';
+  if (ed.kat==='Dikecualikan') pb = '';
   if (!ed.kat) return toast('Pilih kategori dulu');
-  if (!pb && ed.kat!=='Transfer internal') return toast('Pilih Pribadi atau Bisnis');
-  const status = ed.kat==='Lainnya' ? 'Perlu konfirmasi' : 'OK';
+  if (!pb && !['Transfer internal','Dikecualikan'].includes(ed.kat)) return toast('Pilih Pribadi atau Bisnis');
+  const status = ed.kat==='Lainnya' ? 'Perlu konfirmasi' : ed.kat==='Dikecualikan' ? 'Dikecualikan' : 'OK';
   const targets = [t, ...(ed.all ? sim : [])];
   const btn = $('eSave'); btn.disabled = true; btn.textContent = 'Menyimpan…';
   try {
     const j = await post({action:'update', items: targets.map(x=>({row:x.row, ket:x.ket, pb, kat:ed.kat, sub, status}))});
     const okRows = new Set(j.hasil.filter(h=>h.ok).map(h=>h.row));
-    targets.forEach(x => { if (okRows.has(x.row)) { Object.assign(x,{pb,kat:ed.kat,sub,st:status,internal:ed.kat==='Transfer internal'}); x.belum = status!=='OK'; } });
+    targets.forEach(x => { if (okRows.has(x.row)) { const ex = ed.kat==='Dikecualikan'; Object.assign(x,{pb,kat:ed.kat,sub,st:status,excl:ex,internal:ed.kat==='Transfer internal'||ex}); x.belum = status==='Perlu konfirmasi'; } });
     D.tx.forEach(r => { if (okRows.has(r[0])) { r[6]=pb; r[7]=ed.kat; r[8]=sub; r[10]=status; } });
     addSubLocal(sub, pb);
     setTimeout(() => load(true), 1500);

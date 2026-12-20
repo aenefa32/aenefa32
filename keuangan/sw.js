@@ -1,6 +1,6 @@
 /* Overflow: cangkang aplikasi dibuka dari cache (instan), lalu diperbarui diam-diam di latar belakang.
    Data keuangan (Apps Script) tidak pernah disimpan di sini. */
-const C = 'ku-v7';
+const C = 'ku-v8';
 const SHELL = ['./', 'index.html', 'manifest.json', 'ov-icon-180.png', 'ov-icon-192.png', 'ov-icon-512.png',
   'fonts/jost-400.woff2', 'fonts/jost-500.woff2', 'fonts/jost-600.woff2', 'fonts/bodoni-500.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
