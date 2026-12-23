@@ -218,8 +218,9 @@ function suratSheet(v){const iv=v.invoice;let url='';
 
 // ---- Surat Jalan: gambar JPEG ukuran 1/2 A4 (A5 landscape, 2480x1748 px = 300 dpi) untuk dicetak & ditempel di paket. TANPA harga. Selalu ke alamat pelanggan. ----
 function jalanModel(v,s){s=s||{};const iv=v.invoice;
- const items=v.items.map(i=>{const cs=A.compsOf(i);return{name:String(i.name||'')+(cs.length?' (isi: '+cs.map(c=>c.name+' x'+String(Math.round(Number(c.qty)*1000)/1000).replace('.',',')).join(', ')+')':''),qty:(String(i.qty)+' '+(i.unit||'')).trim()};});
- A.extrasOf(iv).forEach(l=>{if(l&&l.name)items.push({name:String(l.name),qty:String(l.qty)+' pcs'});});
+ const fq=n=>String(Math.round(Number(n)*1000)/1000).replace('.',',');
+ const items=v.items.map(i=>{const cs=A.compsOf(i);return{name:String(i.name||''),qty:(String(i.qty)+' '+(i.unit||'')).trim(),comps:cs.map(c=>({name:String(c.name||''),qty:fq(c.qty)+' '+(c.unit||'pcs')}))};});
+ A.extrasOf(iv).forEach(l=>{if(l&&l.name)items.push({name:String(l.name),qty:String(l.qty)+' pcs',comps:[]});});
  return{to:{name:iv.cust_name||'',org:iv.cust_org||'',address:iv.cust_address||'',phone:iv.cust_whatsapp?('Telp/WA '+waShow(iv.cust_whatsapp)):''},items:items,
   from:{name:s.business_name||'',phone:s.business_phone?('Telp/WA '+waShow(s.business_phone)):'',ig:s.business_instagram?('ig @'+String(s.business_instagram).replace(/^@+/,'')):''}};}
 function loadImg(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('logo'));im.src=src;});}
@@ -233,17 +234,21 @@ async function jalanJpeg(v,s){
  const wrapC=(text,sz,b,maxW)=>{c.font=fnt(b,sz);const out=[];String(text||'').replace(/\r/g,'').split('\n').forEach(par=>{let line='';par.split(' ').forEach(w=>{
    while(c.measureText(w).width>maxW){let k=w.length;while(k>1&&c.measureText(w.slice(0,k)).width>maxW)k--;if(line){out.push(line);line='';}out.push(w.slice(0,k));w=w.slice(k);}
    const t=line?line+' '+w:w;if(line&&c.measureText(t).width>maxW){out.push(line);line=w;}else line=t;});out.push(line);});return out;};
- const sendY=H-100,floor=sendY-12,top=30,BW=195,BX=R-BW;
- // kotak pesanan (kanan atas)
- const two=nm=>nm.length>2?[nm[0],nm[1].replace(/.{0,3}$/,'')+'...']:nm;
- const prow=[];let used=38,n=0;
- for(const i of m.items){const nm=two(wrapC(i.name,12,false,BW-24-64)),hh=nm.length*15+5,left=m.items.length-n-1;
-  if(top+used+hh+(left>0?18:0)>floor&&n>0)break;prow.push({nm:nm,qty:i.qty});used+=hh;n++;}
- const more=m.items.length-prow.length,bh=used+(more>0?18:0)+2;
- c.fillStyle=blush;c.fillRect(BX,top,BW,bh);c.strokeStyle=ln;c.lineWidth=.8;c.strokeRect(BX,top,BW,bh);
- tx('PESANAN',BX+12,top+19,10,true,mute);let by=top+39;
- prow.forEach(r=>{r.nm.forEach((l,k)=>{tx(l,BX+12,by,12,false,ink);if(k===0)tx(r.qty,BX+BW-12,by,12,true,ink,true);by+=15;});by+=5;});
- if(more>0)tx('+ '+more+' item lain (lihat Surat Pesanan)',BX+12,by+3,9.5,false,mute);
+ const sendY=H-100,floor=sendY-12,top=30;
+ // kotak pesanan (kanan atas): semua item + isi set ditulis lengkap; huruf dan lebar kotak menyesuaikan, tanpa dipotong
+ let BW=195,BX=R-BW,prow=[],bh=0,more=0,fsz=12;
+ {const lay=(bw,z)=>{const rows=[];let used=38;
+   m.items.forEach(i=>{const lh=z*1.25,qw=z*5.4,nm=wrapC(i.name,z,true,bw-24-qw);rows.push({nm:nm,qty:i.qty,b:true,ind:0,lh:lh});used+=nm.length*lh+3;
+    (i.comps||[]).forEach(cp=>{const z2=z-1,l2=z2*1.25,cn=wrapC('\u2013 '+cp.name,z2,false,bw-24-10-qw);rows.push({nm:cn,qty:cp.qty,b:false,ind:10,lh:l2,sz:z2});used+=cn.length*l2+1;});used+=2;});
+   return{rows:rows,used:used};};
+  let ok=false,last=null;
+  for(const bw of [195,235,280,330]){for(const z of [12,11,10,9,8.5]){const L=lay(bw,z);last={bw:bw,z:z,L:L};if(top+L.used<=floor){BW=bw;fsz=z;prow=L.rows;bh=L.used;ok=true;break;}}if(ok)break;}
+  if(!ok){BW=last.bw;fsz=last.z;prow=last.L.rows;let h2=38;const keep=[];for(const r of prow){const hh=r.nm.length*r.lh+3;if(top+h2+hh+18>floor)break;keep.push(r);h2+=hh;}more=prow.length-keep.length;prow=keep;bh=h2+18;}
+  BX=R-BW;}
+ c.fillStyle=blush;c.fillRect(BX,top,BW,bh+2);c.strokeStyle=ln;c.lineWidth=.8;c.strokeRect(BX,top,BW,bh+2);
+ tx('PESANAN',BX+12,top+19,10,true,mute);let by=top+26;
+ prow.forEach(r=>{const z=r.sz||fsz;r.nm.forEach((l,k)=>{tx(l,BX+12+r.ind,by+z,z,r.b,r.b?ink:mute);if(k===0)tx(r.qty,BX+BW-12,by+z,z,true,ink,true);by+=r.lh;});by+=r.b?3:1;});
+ if(more>0)tx('+ baris lain (lihat Surat Pesanan)',BX+12,by+6,9,false,mute);
  // penerima (kiri) - huruf besar agar terbaca kurir
  const LW=BX-M-16;let y=top+14;
  tx('Kepada Yth.',M,y,18,true,rose);
