@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="RemindU!">
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="ru-icon-180.png"><link rel="icon" href="ru-icon-192.png">
+<script>if(!location.hash.startsWith("#b="))document.head.insertAdjacentHTML("beforeend","<link rel=manifest href=manifest.json>")</script><link rel="apple-touch-icon" href="ru-icon-180.png"><link rel="icon" href="ru-icon-192.png">
 <style>
 @font-face{font-family:Fraunces;font-weight:600;font-display:swap;src:url(fonts/fraunces-600.woff2) format("woff2")}
 @font-face{font-family:"Nunito Sans";font-weight:400;font-display:swap;src:url(fonts/nunito-sans-400.woff2) format("woff2")}
@@ -59,6 +59,7 @@ main{padding:20px 16px 110px;max-width:760px;width:100%;margin:auto;align-self:s
 #pick:empty{display:none}
 #pick small{font-size:14px;font-weight:700}#pick h2{font-size:25px;margin:4px 0 6px}#pick p{margin:0 0 14px}
 #pick .btn{background:#43291f;color:#fff}#pick .t{color:inherit;font-weight:700;padding:8px 14px}
+#pasang>div{background:#fcc88a;color:#3a2f27;border-radius:22px;padding:18px 20px;margin-bottom:16px}#pasang h3{font-size:22px}#pasang p{margin:4px 0 14px}#pasang p:last-child{margin-bottom:0}#pasang a{display:inline-flex;align-items:center;min-height:44px;background:#3a2f27;color:#fff;text-decoration:none}
 #baru{background:#fcc88a;color:#3a2f27;border-radius:22px;padding:18px 20px;margin-top:14px}#baru h3{font-size:22px}#baru p{margin:4px 0 14px}#baru .btn{background:#3a2f27;color:#fff}
 #sapu{background:var(--pink);border-radius:20px;padding:16px 18px;margin-bottom:16px}#sapu:empty{display:none}
 #sapu p{margin:4px 0 12px}#sapu h3{font-size:18px}.rw{display:flex;flex-wrap:wrap;gap:8px}
@@ -98,7 +99,7 @@ label{display:grid;gap:4px;font-size:14px;font-weight:700}label textarea{width:1
 #toast{position:fixed;left:16px;right:16px;bottom:88px;margin:auto;max-width:400px;background:var(--ink);color:var(--bg);border-radius:16px;padding:6px 8px 6px 18px;display:flex;justify-content:space-between;align-items:center;z-index:6}#top{top:calc(env(safe-area-inset-top) + 12px)}#add{bottom:calc(env(safe-area-inset-bottom) + 18px)}#toast{bottom:calc(env(safe-area-inset-bottom) + 84px)}body{-webkit-tap-highlight-color:transparent;touch-action:manipulation}#toast button{font-weight:700;padding:0 12px;text-decoration:underline}
 </style>
 <main>
-<div id="pick"></div><div id="sapu"></div>
+<div id="pasang"></div><div id="pick"></div><div id="sapu"></div>
 <nav role="tablist" aria-label="Tampilan"><button role="tab" data-v="daftar">Daftar</button><button role="tab" data-v="rumah">Rumah</button><button role="tab" data-v="kalender">Kalender</button><button role="tab" data-v="riwayat">Riwayat</button></nav>
 <div id="alat"><input id="cari" type="search" placeholder="Cari tugas" aria-label="Cari tugas"><div id="tags"></div></div>
 <div id="isi"><p class="none">Mengambil daftar…</p></div>
@@ -118,7 +119,7 @@ label{display:grid;gap:4px;font-size:14px;font-weight:700}label textarea{width:1
 <div class="rw"><button class="btn">Simpan</button><button type="button" class="btn alt" id="tutup">Batal</button><button type="button" class="btn alt" id="hapus">Hapus</button></div>
 </form></dialog>
 <dialog id="pin" aria-labelledby="ph"><form id="pf"><h2 id="ph">Pindahkan daftar</h2><p style="margin:0">Tekan Salin daftar di RemindU! yang lama, lalu tempel di sini.</p><label>Daftar yang disalin<textarea id="pt" rows="5" required></textarea></label><div class="rw"><button class="btn">Pasang</button><button type="button" class="btn alt" id="ptutup">Batal</button></div></form></dialog>
-<script src="lokal.js"></script><script src="ulfa.js"></script><script src="chores.js"></script>
+<script src="lokal2.js"></script><script src="ulfa.js"></script><script src="chores.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
@@ -178,7 +179,8 @@ function draw(){
  if(view==='riwayat')o+=`<div class="sec"><h2>Cadangan</h2></div><p class="ket" style="margin-top:0">${window.LOKAL?'Daftar ini tersimpan di HP ini saja. Sesekali salin dan simpan di Notes.':'Salin untuk disimpan atau dipindah ke RemindU! di Home Screen.'}</p><div class="rw"><button class="btn" id="salinD">Salin daftar</button><button class="btn alt" id="tempelD">Tempel daftar</button></div>`;
  if(view==='daftar'&&window.LOKAL&&!T.size)o='<div id="baru"><h3>Bawa daftarmu ke sini</h3><p>Salin daftar dari RemindU! yang lama, lalu tempel sekali saja.</p><div class="rw"><button class="btn" id="tempelD">Tempel daftar</button></div></div>';
  if(view==='kalender')o=kal();if(view==='rumah')o=rumah(q);
- $('isi').innerHTML=o}
+ $('isi').innerHTML=o;siapkanLink();
+ if(window.LOKAL)$('pasang').innerHTML=window.BEKAL&&!navigator.standalone&&!matchMedia('(display-mode:standalone)').matches?'<div><h3>Daftarmu sudah ikut</h3><p>Sekarang tekan tombol Bagikan di Safari, lalu pilih Tambah ke Layar Utama.</p></div>':''}
 // Rumah: pustaka chores, paket, dan urutan paling gawat
 const aktif=id=>arr().find(t=>t.lib===id&&!t.done);
 const dot=n=>`<span class="gw" role="img" aria-label="Tingkat gawat ${n} dari 5">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'y':''}"></i>`).join('')}</span>`;
@@ -204,12 +206,20 @@ function pasang(ids){
   if(n!==1)beban[d]=(beban[d]||0)+x.mn;
   return{id:'h'+Date.now().toString(36)+i.toString(36)+Math.random().toString(36).slice(2,5),t:x.t,d,j:null,k:'todo',g:'Rumah',s:x.s,l:null,p:0,r:x.r||null,done:null,rm:x.rm,lib:x.id,mn:x.mn,pg:x.pg,w:null}});
  save(l);toast(l.length>1?l.length+' chores ditambah, tanggalnya sudah disebar.':'Ditambah, mulai '+fmt(l[0].d)+'.',()=>l.forEach(t=>del(t.id)))}
+// Bawa seluruh daftar lewat bagian # di alamat: tidak pernah dikirim ke server
+let linkT=0;async function siapkanLink(){if(window.LOKAL||!T.size)return;const n=++linkT;
+ const l=arr().map(t=>Object.fromEntries(Object.entries(t).filter(([k,v])=>v!==null&&v!==0&&v!==''&&!(k==='k'&&v==='todo'))));
+ try{const b=new Uint8Array(await new Response(new Blob([JSON.stringify(l)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  if(n!==linkT)return;let x='';b.forEach(c=>x+=String.fromCharCode(c));
+  const h='https://aenefa32.github.io/aenefa32/remindu/app.html#b='+btoa(x).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  if(!$('pasang').firstChild)$('pasang').innerHTML='<div><h3>Pasang di Home Screen</h3><p>Semua daftarmu ikut terbawa. Tidak perlu login lagi.</p><a class="btn" target="_blank" rel="noopener">Pasang sekarang</a></div>';
+  $('pasang').querySelector('a').href=h}catch{}}
 const KEP='REMINDU1:';
 function salinD(){navigator.clipboard.writeText(KEP+JSON.stringify(arr())).then(()=>toast(T.size+' item tersalin.'),()=>toast('Belum bisa menyalin di sini.'))}
+function bersih(l){const tx=(v,n)=>typeof v==='string'&&v?v.slice(0,n):null,cek=(v,p)=>typeof v==='string'&&p.test(v)?v:null,ang=v=>Number.isFinite(v)?v:0,tg=/^\d{4}-\d\d-\d\d$/;
+ l=l.filter(t=>t&&cek(t.id,/^[\w-]{1,60}$/)&&tx(t.t,200)).slice(0,2000).map(t=>({id:t.id,t:tx(t.t,200),d:cek(t.d,tg),j:cek(t.j,/^\d\d:\d\d$/),k:t.k==='acara'?'acara':'todo',g:TAG[t.g]?t.g:'Diri',s:tx(t.s,200),l:tx(t.l,200),p:ang(t.p),r:cek(t.r,/^([wmy]|a\d{1,4})$/),done:cek(t.done,tg),last:cek(t.last,tg),rm:RN[t.rm]?t.rm:null,lib:LB.has(t.lib)?t.lib:null,mn:ang(t.mn),pg:ang(t.pg),w:tx(t.w,40),day:ang(t.day)}));return l}
 function pasangD(x){let l;try{x=x.trim();if(!x.startsWith(KEP))throw 0;l=JSON.parse(x.slice(KEP.length));if(!Array.isArray(l))throw 0}catch{return false}
- const tx=(v,n)=>typeof v==='string'&&v?v.slice(0,n):null,cek=(v,p)=>typeof v==='string'&&p.test(v)?v:null,ang=v=>Number.isFinite(v)?v:0,tg=/^\d{4}-\d\d-\d\d$/;
- l=l.filter(t=>t&&cek(t.id,/^[\w-]{1,60}$/)&&tx(t.t,200)).slice(0,2000).map(t=>({id:t.id,t:tx(t.t,200),d:cek(t.d,tg),j:cek(t.j,/^\d\d:\d\d$/),k:t.k==='acara'?'acara':'todo',g:TAG[t.g]?t.g:'Diri',s:tx(t.s,200),l:tx(t.l,200),p:ang(t.p),r:cek(t.r,/^([wmy]|a\d{1,4})$/),done:cek(t.done,tg),last:cek(t.last,tg),rm:RN[t.rm]?t.rm:null,lib:LB.has(t.lib)?t.lib:null,mn:ang(t.mn),pg:ang(t.pg),w:tx(t.w,40),day:ang(t.day)}));
- if(!l.length)return false;save(l);toast(l.length+' item terpasang.');return true}
+ l=bersih(l);if(!l.length)return false;save(l);toast(l.length+' item terpasang.');return true}
 async function tempelD(){try{if(pasangD(await navigator.clipboard.readText()))return}catch{}$('pt').value='';$('ph').textContent='Pindahkan daftar';$('pin').showModal()}
 function salin(){const h=arr().filter(t=>t.rm&&(st(t)==='today'||st(t)==='late'));const o={};h.forEach(t=>(o[t.w||'']||=[]).push(t));
  const s='Tugas rumah, '+fmt(now(),{weekday:'long',day:'numeric',month:'long'})+'\n'+Object.keys(o).sort().map(w=>(w?'\n'+w+'\n':'\n')+o[w].map(t=>'- '+t.t).join('\n')).join('\n');
@@ -264,7 +274,7 @@ hot?.snapshot?.(()=>({view,tag,hari,bulan,cari:$('cari').value,buka:$('dlg').ope
 const mulai=async s=>{if(s?.view){({view,tag,hari,bulan}=s);$('cari').value=s.cari||'';if(s.buka){buka(null);edit=s.edit;$('fh').textContent=edit?'Ubah tugas':'Tugas baru';$('hapus').hidden=!edit;$('ide').hidden=!!edit;Object.values(F).forEach((i,n)=>$(i).value=s.f[n])}}
  const tm=setTimeout(gagal,1e4);
  try{const db=await window.claude?.use('db');if(!db){clearTimeout(tm);return gagal()}
-  col=db.collection('tasks');col.onSnapshot(q=>{clearTimeout(tm);T=new Map(q.docs.map(x=>[x.id,{...x.data(),id:x.id}]));ready=true;draw()},()=>{clearTimeout(tm);gagal()})
+  col=db.collection('tasks');if(window.BEKAL&&window.BEKAL.baru){for(const{id,...x}of bersih(window.BEKAL.l))if(!window.BEKAL.ada(id))await col.doc(id).set(x);window.BEKAL.selesai()}col.onSnapshot(q=>{clearTimeout(tm);T=new Map(q.docs.map(x=>[x.id,{...x.data(),id:x.id}]));ready=true;draw()},()=>{clearTimeout(tm);gagal()})
  }catch{clearTimeout(tm);gagal()}};
 hot?.ready?hot.ready(mulai):mulai(hot?.data);
 }
